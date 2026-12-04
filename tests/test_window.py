@@ -1,6 +1,7 @@
 """The window, driven the way a person uses it: add files, add methods, read the preview, START BATCH, undo."""
 import os
-import threading
+import subprocess
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
@@ -184,12 +185,15 @@ def test_one_window_takes_files_from_later_launches(window, folder, wait):
     """Explorer starts PR7-H once per selected file: each later one hands its files to the open window."""
     server = app.listen(window)
     assert server is not None
-    done = []
-    t = threading.Thread(target=lambda: done.append(app.hand_over([str(folder / "notes.txt")])))
-    t.start()
-    assert wait(lambda: column(window, 0) == ["notes.txt"])
-    t.join(5)
-    assert done == [True]
+    # A second process, as Explorer starts one: on Windows a named pipe's write is finished by the thread that owns
+    # the socket, so a bare Python thread in this process isn't what really happens (and never delivered there).
+    root = str(Path(__file__).resolve().parents[1])
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); from PySide6.QtCore import QCoreApplication; "
+            "q = QCoreApplication([]); from pr7h import app; sys.exit(0 if app.hand_over([sys.argv[2]]) else 3)")
+    proc = subprocess.Popen([sys.executable, "-c", code, root, str(folder / "notes.txt")])
+    assert wait(lambda: column(window, 0) == ["notes.txt"], timeout=30)
+    assert wait(lambda: proc.poll() is not None, timeout=15)
+    assert proc.returncode == 0
     server.close()
 
 
