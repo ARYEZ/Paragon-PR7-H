@@ -719,10 +719,21 @@ def _key(path: str) -> str:
     return os.path.normcase(os.path.abspath(path)).casefold()
 
 
+def _join(folder: str, *names: str) -> str:
+    """folder\\name. Not os.path.join: on Windows that reads a name like "a:b.txt" as drive "a:" and drops the folder,
+    so the colon would never be checked (and NTFS would make an alternate data stream of it)."""
+    if not folder:
+        return os.sep.join(names)
+    if not names:
+        return folder
+    base = folder.rstrip("\\/")
+    return (base + os.sep if base else folder) + os.sep.join(names)      # "C:\\" and "\\" keep their one separator
+
+
 def problems(items: list[FileItem], names: list[str]) -> list[str | None]:
     """For each file, why it can't be renamed to its new name in its own folder (None when it can or doesn't
     change). The media sections use this; the renamer checks its whole plan with `check`."""
-    return check([Step(it, os.path.join(it.folder, nm)) for it, nm in zip(items, names)], "rename")
+    return check([Step(it, _join(it.folder, nm)) for it, nm in zip(items, names)], "rename")
 
 
 def _inside(path: str, folder: str) -> bool:
@@ -806,9 +817,10 @@ def target_folder(pattern: str, ctx: Context) -> str:
     drive, rest = os.path.splitdrive(filled)
     parts = [p.strip() for p in re.split(r"[\\/]", rest) if p.strip()]
     root = drive + (os.sep if re.match(r"[\\/]", rest) else "")
-    folder = os.path.join(root, *parts) if (root or parts) else ""
-    if not os.path.isabs(folder):
-        folder = os.path.join(ctx.item.folder, folder)
+    if root:
+        folder = root + os.sep.join(parts)
+    else:
+        folder = _join(ctx.item.folder, *parts)              # no drive: inside the file's own folder
     return os.path.normpath(folder)
 
 
@@ -823,7 +835,7 @@ def plan(items: list[FileItem], methods: list[Method], mode: str = "rename", fol
         ctx = Context(i, n, it, i in selected)
         name = new_name(it, methods, i, n, i in selected)
         where = target_folder(folder, ctx) if mode in ("copy", "move") else it.folder
-        st = Step(it, os.path.join(where, name))
+        st = Step(it, _join(where, name))
         for m in methods:
             if not m.enabled:
                 continue

@@ -234,3 +234,22 @@ def test_copy_never_changes_the_original(tmp_path):
     forced = r.Step(f, f.path, times={"modified": datetime(2001, 1, 1)})      # even a hand-made step
     batch = r.execute([forced], "copy")
     assert os.stat(f.path).st_mtime == before and not batch.did_something
+
+
+def test_windows_paths_keep_their_folder(monkeypatch):
+    """With Windows' path rules (ntpath, on any system): os.path.join(r"C:\\x", "a:b.txt") is "a:b.txt" (a: read as a
+    drive), which once hid a colon from the problem check. Names and folder parts are joined as text instead."""
+    import ntpath
+    import types
+    win = types.SimpleNamespace(**{k: getattr(os, k) for k in dir(os) if not k.startswith("__")})
+    win.path, win.sep = ntpath, "\\"
+    monkeypatch.setattr(r, "os", win)
+    it = types.SimpleNamespace(path=r"C:\x\a.txt", name="a.txt", stem="a", ext="txt", folder="C:\\x", is_dir=False,
+                               metadata={})
+    assert r._join("C:\\x", "a:b.txt") == r"C:\x\a:b.txt" and r._join("C:\\", "a.txt") == r"C:\a.txt"
+    assert "allow" in r.problems([it], ["a:b.txt"])[0]
+    c = r.Context(0, 1, it)
+    assert r.target_folder(r"D:\Photos\{ext}", c) == r"D:\Photos\txt"
+    assert r.target_folder(r"Sorted:old\{ext}", c) == r"C:\x\Sorted:old\txt"       # inside the file's own folder ...
+    step = r.Step(it, r"C:\x\Sorted:old\a.txt")
+    assert r.check([step], "move")[0].startswith("The folder “Sorted:old”")          # ... and refused, not a drive
