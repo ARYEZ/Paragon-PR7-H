@@ -388,3 +388,14 @@ def save_movie(video: str, details: dict, art: dict, own_folder: bool = True, wr
         except (ScrapeError, OSError) as e:
             errors.append(f"{os.path.basename(target)}: {e}")
     return written, errors
+
+
+def download_missing_art(m: dict, tmdb, fanart, language: str = "en") -> tuple[list[str], list[str]]:
+    """tinyMediaManager's "Download missing artwork": every kind a scraped movie hasn't got yet (what's there is
+    kept), the best of TMDB's and Fanart.tv's."""
+    from . import art
+    missing = [k for k in art.KINDS if not m.get(f"has_{k}")]
+    if not missing or not m.get("tmdb_id"):
+        return [], []
+    chosen = art.pick_all("movie", m["tmdb_id"], tmdb, fanart, missing, language=language)
+    return save_movie(m["video_file"], {}, chosen, m.get("own_folder", True), write_nfo=False)

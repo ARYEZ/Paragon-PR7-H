@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Artwork: click any picture in the Movie Editor to choose another from everything TMDB or Fanart.tv has (the
+  original's image chooser): a grid of small copies with their size and language, or Fanart.tv's likes.
+- Clearart, banner and disc art (Fanart.tv) beside poster, fanart, landscape and logo. Scraping picks each one by
+  itself the way tinyMediaManager does: your language first, then pictures without text, then the best voted.
+- DOWNLOAD MISSING ART: for the selected scraped movies, every kind of artwork they haven't got yet (what's there is
+  kept).
+- Fixed from the original: a picture chosen from Fanart.tv downloads (it used to be sent to TMDB's address).
+
 ## 0.2.0
 
 - MOVIES: the movie library the way tinyMediaManager shows it, from any number of library folders (a folder per

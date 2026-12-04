@@ -121,5 +121,13 @@ def editor(dlg):
 
 w.answers["dialog"] = editor
 w.movies.edit_selected()
+
+from pr7h.artwork_ui import ImageChooser  # noqa: E402
+ch = ImageChooser("movie", 603, "poster", "Quiet Engines")
+ch.resize(1000, 640)
+ch.show()
+settle(1.5)
+shot(ch, "image_chooser")
+ch.close()
 w.show_section("renamer")
 w.close()

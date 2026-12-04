@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QPushButton, QScrollArea, QSpinBox, QSplitter, QTableView, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from . import keys, media, nfo, rename, settings, theme, work
+from . import art, keys, media, nfo, rename, settings, theme, work
 from .media_ui import (CERTIFICATIONS, GenreChips, MediaSettings, Picture, TagChips, art_url, field,
                        library_folders, set_library_folders)
 
@@ -96,9 +96,13 @@ class MoviesPage(QWidget):
         self.rename_btn.setToolTip("Give the selected movies (file, its NFO and artwork, and folder) the name "
                                    "“Title (Year)” from their NFO. Undo Batch takes it back.")
         self.rename_btn.clicked.connect(self.rename_selected)
+        self.art_btn = QPushButton("DOWNLOAD MISSING ART")
+        self.art_btn.setToolTip("For the selected scraped movies: every kind of artwork they haven't got yet, from "
+                                "TMDB and Fanart.tv (what's there is kept)")
+        self.art_btn.clicked.connect(self.missing_art)
         self.folders_btn = QPushButton("FOLDERS")
         self.folders_btn.clicked.connect(self.settings)
-        for b in (self.update_btn, self.scrape_btn, self.rename_btn, self.folders_btn):
+        for b in (self.update_btn, self.scrape_btn, self.rename_btn, self.art_btn, self.folders_btn):
             bar.addWidget(b)
         bar.addSpacing(12)
         self.filter = QLineEdit()
@@ -294,7 +298,8 @@ class MoviesPage(QWidget):
                                                                             "movie on TMDB."))
         self.d_path.setText(m["video_file"] + (f"   ({len(sel)} selected)" if len(sel) > 1 else ""))
         self.d_flags.setText("   ".join(f"{'✓' if m.get('has_' + k) else '✗'} {k.upper()}"
-                                        for k in ("nfo", "poster", "fanart", "landscape", "logo")))
+                                        for k in ("nfo", "poster", "fanart", "landscape", "logo", "clearart",
+                                                  "banner", "disc")))
         self.d_poster.show_file(m.get("poster_path"))
         self.d_fanart.show_file(m.get("fanart_path"))
 
@@ -325,6 +330,41 @@ class MoviesPage(QWidget):
         media.save_movie_caches(library_folders("movie"), self.movies)
         self.apply_filter()
         self.select_video(new["video_file"])
+
+    def missing_art(self):
+        sel = [m for m in self.selected() if m.get("tmdb_id")]
+        if not sel:
+            self.window._ask("error", "Select movies that have been scraped (their NFO has a TMDB id).")
+            return
+        if not keys.get("tmdb"):
+            self.window._ask("error", "Artwork comes from TMDB: add your API key in File > Media Settings.")
+            return
+        tmdb, fanart = keys.tmdb(), keys.fanart()
+        self.art_btn.setEnabled(False)
+        self.window.status(f"Looking for artwork for {len(sel)} movie(s)…")
+
+        def job():
+            out = []
+            for m in sel:
+                out.append((m, media.download_missing_art(m, tmdb, fanart)))
+            return out
+
+        work.run(job, self._art_done, self._art_failed, owner=self)
+
+    def _art_failed(self, msg):
+        self.art_btn.setEnabled(True)
+        self.window._ask("error", msg)
+
+    def _art_done(self, results):
+        self.art_btn.setEnabled(True)
+        total, errors = 0, []
+        for m, (written, errs) in results:
+            total += len(written)
+            errors += errs
+            self.replace(m, media.rescan_movie(m))
+        self.window.status(f"Downloaded {total} picture(s) for {len(results)} movie(s).")
+        if errors:
+            self.window._ask("error", "Some pictures couldn't be downloaded:\n" + "\n".join(errors[:8]))
 
     def rescan_selected(self):
         for m in self.selected():
@@ -548,13 +588,19 @@ class MovieEditor(QDialog):
         return w
 
     def _art_panel(self):
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setMinimumWidth(340)
         box = QWidget()
+        scroll.setWidget(box)
         lay = QVBoxLayout(box)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(0, 0, 10, 0)
         self.pics: dict[str, Picture] = {}
         self.get: dict[str, QCheckBox] = {}
         for kind, (w, h) in (("poster", (170, 250)), ("fanart", (300, 130)), ("landscape", (300, 130)),
-                             ("logo", (300, 70))):
+                             ("logo", (300, 70)), ("clearart", (220, 110)), ("banner", (300, 56)),
+                             ("disc", (130, 130))):
             row = QHBoxLayout()
             row.addWidget(field(kind))
             row.addStretch(1)
@@ -578,7 +624,7 @@ class MovieEditor(QDialog):
         lay.addWidget(self.write_nfo)
         lay.addWidget(self.rename)
         lay.addStretch(1)
-        return box
+        return scroll
 
     # ---------------------------------------------------------------- filling in
     def _load_existing(self):
@@ -721,6 +767,18 @@ class MovieEditor(QDialog):
             src = d.get(key) or (d.get("backdrop_path") if kind == "landscape" else "")
             if src:
                 self.set_art(kind, src)
+        # what TMDB hasn't (clearart, disc, banner; a logo for some) from Fanart.tv, picked the way tinyMediaManager
+        # picks: your language, then the most liked
+        want = [k for k in art.KINDS if k not in self.art and not self.movie.get(f"has_{k}")]
+        if want and d.get("id"):
+            tmdb, fanart, movie_id = self.tmdb, keys.fanart(), d["id"]
+            work.run(lambda: art.pick_all("movie", movie_id, tmdb, fanart, want), self._picked, lambda _m: None,
+                     owner=self)
+
+    def _picked(self, found: dict):
+        for kind, src in found.items():
+            if kind not in self.art and kind in self.pics:
+                self.set_art(kind, src)
 
     def set_art(self, kind: str, src: str):
         self.art[kind] = src
@@ -732,10 +790,7 @@ class MovieEditor(QDialog):
         if not movie_id:
             self.window._ask("info", "Search and choose the movie first: its pictures come from TMDB.")
             return
-        try:
-            from .artwork_ui import ImageChooser
-        except ImportError:
-            return
+        from .artwork_ui import ImageChooser
         dlg = ImageChooser("movie", movie_id, kind, self.f["title"].text(), self)
         if self.window._ask("dialog", dlg) and dlg.chosen:
             self.set_art(kind, dlg.chosen)

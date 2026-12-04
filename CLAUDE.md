@@ -36,6 +36,9 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `load_movies`, `movie_rename_pairs` (run with `rename.run` + `window.history`, so Undo Batch covers media renames),
   `save_movie`, `pyrenamer_config`), `keys.py` (the user's keys: Credential Manager on Windows, settings elsewhere;
   `keys.STORE`).
+- Artwork: `art.py` (no Qt: `choices(media_type, id, kind, source, tmdb, fanart, tvdb_id, season)`, `best`
+  (language, no-text, votes / likes), `pick_all`), `artwork_ui.ImageChooser` (`chosen`), `media.download_missing_art`.
+  Movie art names: `media.ART_FILES` in a movie's own folder, "<video>-poster.jpg" beside loose videos.
 - Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):

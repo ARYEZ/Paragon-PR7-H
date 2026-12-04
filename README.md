@@ -45,6 +45,12 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 ![Movie Editor](docs/screenshots/movie_editor.png)
 
+### Artwork (0.3.0)
+
+- Poster, fanart, landscape, logo, clearart, banner and disc art, from TMDB and Fanart.tv: picked by itself when you
+  scrape (your language, then the best voted), or click a picture in the editor to choose another.
+- **DOWNLOAD MISSING ART** fills in what scraped movies haven't got, keeping what's there.
+
 ## Install
 
 Download `PR7-H-Setup-x.y.z.exe` from a release (or the latest build: Actions > build > artifacts). It installs for

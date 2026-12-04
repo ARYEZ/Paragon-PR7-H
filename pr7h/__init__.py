@@ -1,3 +1,3 @@
 """Paragon PR7-H: a batch renamer and media manager that works the way Advanced Renamer and tinyMediaManager work."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
