@@ -1,9 +1,13 @@
 # Paragon PR7-H
 
-The Paragon family's batch renamer and media manager: it renames the way **Advanced Renamer** does and (from the next
-stages) manages movie, TV and music libraries the way **tinyMediaManager** does, in the family look (PR7-Z, PR7-W,
+The Paragon family's batch renamer and media manager: it renames the way **Advanced Renamer** does and manages
+movie, TV and music libraries the way **tinyMediaManager** does, in the family look (PR7-Z, PR7-W,
 PR7-L, PR7-F, PR7-E, PR7-M ...). Python and PySide6. It's the original Paragon Publisher (PyRenamer) rebuilt as a
 family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
+
+**User manual:** [docs/manual/index.html](docs/manual/index.html), every part of PR7-H explained, in the family
+look (open the file in a browser; download the repository or the `docs/manual` folder first, as GitHub shows HTML as
+code).
 
 ![PR7-H](docs/screenshots/main_window.png)
 

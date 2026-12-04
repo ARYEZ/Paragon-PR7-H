@@ -95,6 +95,8 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   keeping "it's"), keep it.
 - Tests: `python -m pytest` (offscreen). Never the real settings (conftest), data folder (PR7H_DATA), home folder
   (`Path.home` is patched) or, outside CI, the registry.
+- The user manual `docs/manual/index.html` (family colours, Inter, screenshots as WebP in `docs/manual/img`; also
+  published as the owner's claude.ai artifact "PR7-H User Manual") describes every feature: change it with the feature.
 - Releases: bump `__version__` in `pr7h/__init__.py` and add a `## x.y.z` section to CHANGELOG.md. **CI publishes a
   new version only from `main`** (other branches build the installer as an artifact): a deliberate difference from
   the siblings, so nothing is released before the owner has tried it. Run workflow / `v*` tags still work.

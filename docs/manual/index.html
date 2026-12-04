@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR7-H User Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,900&display=swap" rel="stylesheet">
+<style>
+/* OBSIDIAN: the family's dark finish (pr7h/theme.py) */
+:root {
+  --bg: #060407; --panel: #0C0A0D; --edge: #27222A; --widget: #151217; --button: #1C1C20;
+  --text: #E8E8EA; --dim: #8A8A92; --accent: #F4353A; --accent-dim: #4E1016;
+  --meter: #FF3B2F; --led: #FF7A1A; --glow: #FF4A3A;
+  --grad: linear-gradient(90deg, #DE0639 0%, #D90738 25%, #D42E2A 50%, #CF5C1C 75%, #CD6619 100%);
+  --code-bg: #0F0C10;
+  color-scheme: dark;
+}
+/* AURORA: the family's light finish */
+:root[data-theme="light"] {
+  --bg: #D9D0D4; --panel: #E6E4E5; --edge: #A8999F; --widget: #EEECED; --button: #DCD7DA;
+  --text: #26252A; --dim: #6B6569; --accent: #D42E2A; --accent-dim: #F2C9CB;
+  --meter: #C8201A; --led: #B84E00; --glow: #D42E2A; --code-bg: #F3F1F2;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 Inter, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--led); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* header bar, like the app's: the mark, the name, the gradient rule */
+header.top { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--edge); }
+header.top .bar { display: flex; align-items: center; gap: 14px; padding: 10px 22px; max-width: 1280px; margin: 0 auto; }
+header.top img { width: 36px; height: 36px; }
+.brand { font-weight: 900; font-style: italic; font-size: 20px; letter-spacing: .02em; }
+.brand small { font-style: normal; font-weight: 600; font-size: 11px; letter-spacing: .18em; color: var(--dim); margin-left: 10px; }
+header.top .rule { height: 3px; background: var(--grad); }
+.spacer { flex: 1; }
+.finish { display: flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.finish button { all: unset; cursor: pointer; padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--dim); }
+.finish button[aria-pressed="true"] { background: var(--grad); color: #fff; }
+
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; max-width: 1280px; margin: 0 auto; padding: 28px 22px 80px; }
+nav.toc { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow: auto; }
+nav.toc h4 { margin: 0 0 8px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+nav.toc li { counter-increment: s; }
+nav.toc a { display: block; padding: 5px 10px; border-left: 2px solid var(--edge); color: var(--dim); font-size: 13px; font-weight: 500; }
+nav.toc a::before { content: counter(s, decimal-leading-zero) "  "; color: var(--accent); font-weight: 700; font-size: 11px; }
+nav.toc a:hover { color: var(--text); border-left-color: var(--accent); text-decoration: none; }
+
+main { min-width: 0; }
+h1 { font-weight: 900; font-style: italic; font-size: 44px; line-height: 1.05; margin: 0 0 10px; letter-spacing: -.01em; }
+h1 span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { color: var(--dim); font-size: 17px; max-width: 760px; margin: 0 0 26px; }
+h2 { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; margin: 0 0 4px; color: var(--accent); }
+h2 + .title { font-size: 28px; font-weight: 800; margin: 0 0 14px; letter-spacing: -.01em; }
+h3 { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text); margin: 26px 0 8px; }
+h4 { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+section.chapter { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 28px 30px; margin: 0 0 26px; position: relative; overflow: hidden; }
+section.chapter::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--grad); }
+p { margin: 0 0 12px; max-width: 820px; }
+ul, ol.steps { margin: 0 0 14px; padding-left: 22px; max-width: 840px; }
+li { margin: 3px 0; }
+ol.steps { counter-reset: st; list-style: none; padding-left: 0; }
+ol.steps li { counter-increment: st; position: relative; padding-left: 38px; margin: 8px 0; }
+ol.steps li::before { content: counter(st); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--grad); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+
+/* app-style labels: buttons and check boxes as the app writes them, UPPER CASE */
+.btn { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .12em; padding: 1px 8px; border-radius: 4px;
+  background: var(--button); border: 1px solid var(--edge); color: var(--text); white-space: nowrap; vertical-align: 1px; }
+.btn.go { background: var(--grad); border-color: transparent; color: #fff; }
+.chk { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; vertical-align: 1px; }
+.chk::before { content: ""; display: inline-block; width: 9px; height: 9px; border: 1px solid var(--accent); border-radius: 2px; margin-right: 5px; background: var(--accent-dim); vertical-align: 0; }
+kbd { font: 600 12px/1 Inter, sans-serif; padding: 3px 6px; border-radius: 4px; background: var(--widget); border: 1px solid var(--edge);
+  border-bottom-width: 2px; color: var(--text); white-space: nowrap; }
+code { font: 13px/1.4 "Cascadia Mono", Consolas, ui-monospace, monospace; background: var(--code-bg); border: 1px solid var(--edge);
+  padding: 1px 5px; border-radius: 4px; color: var(--text); }
+.new { color: var(--led); font-weight: 600; }
+.bad { color: var(--meter); font-weight: 600; }
+.menu { font-weight: 600; }
+
+figure { margin: 16px 0 20px; }
+figure img { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--edge); background: var(--bg); }
+figcaption { font-size: 12px; color: var(--dim); margin-top: 6px; letter-spacing: .02em; }
+figure.half { max-width: 760px; }
+
+table { border-collapse: collapse; width: 100%; margin: 8px 0 18px; font-size: 14px; }
+th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--dim);
+  border-bottom: 1px solid var(--edge); padding: 8px 10px; }
+td { border-bottom: 1px solid var(--edge); padding: 8px 10px; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 8px; background: var(--widget); margin: 8px 0 18px; }
+.table-wrap table { margin: 0; }
+
+.method { background: var(--widget); border: 1px solid var(--edge); border-radius: 8px; padding: 16px 18px; margin: 12px 0; }
+.method h3 { margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; }
+.method h3 .n { color: var(--accent); }
+.example { display: grid; grid-template-columns: auto auto auto; gap: 4px 12px; font: 13px/1.5 "Cascadia Mono", Consolas, monospace;
+  background: var(--code-bg); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 12px; margin: 8px 0 4px; width: max-content; max-width: 100%; overflow-x: auto; }
+.example .arrow { color: var(--dim); }
+.example .to { color: var(--led); }
+
+.note { border: 1px solid var(--edge); border-left: 3px solid var(--led); background: var(--widget); border-radius: 6px; padding: 10px 14px; margin: 12px 0 16px; max-width: 840px; }
+.note.warn { border-left-color: var(--meter); }
+.note b:first-child { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; margin-right: 6px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 10px 0 16px; }
+.card { background: var(--widget); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; }
+.card h4 { margin: 0 0 6px; color: var(--accent); }
+.card p { margin: 0; font-size: 14px; }
+.top-link { font-size: 11px; letter-spacing: .14em; font-weight: 700; color: var(--dim); }
+footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; padding: 20px 0 40px; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 18px 12px 60px; gap: 16px; }
+  nav.toc { position: static; max-height: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 14px; }
+  section.chapter { padding: 20px 16px 20px 20px; }
+  h1 { font-size: 32px; }
+  h2 + .title { font-size: 23px; }
+  .brand small { display: none; }
+  header.top .bar { padding: 8px 12px; }
+  td:first-child { white-space: normal; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <img src="img/mark.png" alt="">
+    <div class="brand">PR7-H<small>USER MANUAL · VERSION 0.7</small></div>
+    <div class="spacer"></div>
+    <div class="finish" role="group" aria-label="Finish">
+      <button type="button" data-set="dark" aria-pressed="true">OBSIDIAN</button>
+      <button type="button" data-set="light" aria-pressed="false">AURORA</button>
+    </div>
+  </div>
+  <div class="rule"></div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h4>CONTENTS</h4>
+  <ol>
+    <li><a href="#start">Getting started</a></li>
+    <li><a href="#window">The window</a></li>
+    <li><a href="#files">Adding files</a></li>
+    <li><a href="#methods">Rename methods</a></li>
+    <li><a href="#preview">Preview &amp; problems</a></li>
+    <li><a href="#batch">Start batch &amp; undo</a></li>
+    <li><a href="#presets">Presets</a></li>
+    <li><a href="#media-setup">Media settings</a></li>
+    <li><a href="#movies">Movies</a></li>
+    <li><a href="#artwork">Artwork</a></li>
+    <li><a href="#tv">TV shows</a></li>
+    <li><a href="#music">Music</a></li>
+    <li><a href="#library">Files</a></li>
+    <li><a href="#harvester">Harvester</a></li>
+    <li><a href="#keys">Shortcuts &amp; menus</a></li>
+    <li><a href="#data">Where things are kept</a></li>
+    <li><a href="#faq">Troubleshooting</a></li>
+  </ol>
+</nav>
+
+<main>
+<h1>Paragon <span>PR7-H</span></h1>
+<p class="lede">PR7-H is a batch renamer and media manager. It renames files the way Advanced Renamer does. It also manages movie, TV and music libraries the way tinyMediaManager does, and it downloads and organizes videos with the Harvester. It is the original Paragon Publisher, rebuilt as a Paragon family app. This manual covers every part of it.</p>
+
+<!-- 1 -->
+<section class="chapter" id="start">
+<h2>01 · Getting started</h2>
+<div class="title">Install, open, update</div>
+<h3>Installing</h3>
+<p>Run <code>PR7-H-Setup.exe</code> (Windows 10 or 11, 64-bit). It installs for your Windows user only, so it needs no administrator rights. The wizard offers one choice:</p>
+<ul>
+  <li><span class="chk">ADD "RENAME WITH PR7-H" TO EXPLORER</span>. This adds <b>Rename with PR7-H</b> to Explorer's right-click menu for files, folders and a folder's background. Select files in Explorer, right-click, and they open in PR7-H's renamer list.</li>
+</ul>
+<p>If you have <b>PR7-U</b> (the family installer), PR7-H is in its catalog as well. PR7-U can install it, update it and keep it in step with the other Paragon apps.</p>
+<h3>Opening files</h3>
+<p>PR7-H keeps <b>one window</b>. Explorer starts a separate launch for every selected file, so PR7-H passes each later launch's files to the window that's already open. You get one list, not twenty windows.</p>
+<h3>Updates</h3>
+<p><span class="menu">Help › Check for Updates…</span> looks for a newer release and installs it. <span class="menu">Help › About Paragon PR7-H</span> shows the version.</p>
+<h3>The finish</h3>
+<p><span class="menu">View › OBSIDIAN</span> (dark) or <span class="menu">View › AURORA</span> (light). Your choice is shared by every Paragon app: change it in one and the others follow. The two buttons at the top of this page switch this manual the same way.</p>
+<h3>What you need for the media parts</h3>
+<div class="grid2">
+  <div class="card"><h4>TMDB KEY</h4><p>Free, from themoviedb.org. Movies and TV scraping need it. See <a href="#media-setup">Media settings</a>.</p></div>
+  <div class="card"><h4>FANART.TV KEY</h4><p>Optional, and free. It adds clearart, banners, disc art and more artwork choices.</p></div>
+  <div class="card"><h4>FFMPEG</h4><p>Optional. It gives stream details (resolution, codecs, length), CAPTURE FRAME thumbs and the Harvester's video info.</p></div>
+  <div class="card"><h4>YT-DLP</h4><p>Only for the Harvester's downloads. The <span class="btn">YT-DLP</span> button fetches it for you.</p></div>
+</div>
+</section>
+
+<!-- 2 -->
+<section class="chapter" id="window">
+<h2>02 · The window</h2>
+<div class="title">Six sections, one window</div>
+<p>The buttons along the top switch between PR7-H's <b>sections</b>. PR7-H remembers which section you were in and opens there next time.</p>
+<div class="table-wrap"><table>
+<tr><th>Section</th><th>What it's for</th></tr>
+<tr><td><b>RENAMER</b></td><td>Batch renaming any files and folders with a stack of methods, a live preview and undo.</td></tr>
+<tr><td><b>MOVIES</b></td><td>Your movie library: scrape from TMDB, write Kodi NFOs, download artwork, rename to "Title (Year)".</td></tr>
+<tr><td><b>TV SHOWS</b></td><td>Shows, seasons and episodes: scrape, NFOs, posters and thumbs, rename to "Show - S01E02 - Title".</td></tr>
+<tr><td><b>MUSIC</b></td><td>Artists and albums: the Tag Editor, MusicBrainz lookups, renaming from tags.</td></tr>
+<tr><td><b>FILES</b></td><td>The file library: browse a folder by type, tick files, send them to the renamer.</td></tr>
+<tr><td><b>HARVESTER</b></td><td>Download videos with yt-dlp and organize them into Kodi TV show folders.</td></tr>
+</table></div>
+<figure><img src="img/main_window.webp" alt="The PR7-H renamer in the Obsidian finish: toolbar at the top, methods panel on the left, the file list with old and new names on the right" loading="lazy"><figcaption>The renamer in OBSIDIAN. The methods are on the left; the files, with their new names in orange, are on the right.</figcaption></figure>
+<h3>The renamer's parts</h3>
+<ul>
+  <li><b>Toolbar</b> (top): <span class="chk">SUBFOLDERS</span>, <span class="chk">FOLDERS TOO</span>, the filter box, <span class="btn">UNDO</span> and <span class="btn go">START BATCH</span>.</li>
+  <li><b>Methods panel</b> (left): the rename methods, in order and numbered, each with a check box to switch it on or off. Under the list are ▲ ▼ (move up / down: up runs earlier), ✕ (remove) and <span class="btn">PRESETS</span>. The selected method's settings are underneath.</li>
+  <li><b>File list</b> (right): columns FILENAME, <span class="new">NEW FILENAME</span>, PATH, SIZE, MODIFIED and <span class="bad">PROBLEM</span>. Click a heading to sort by it.</li>
+  <li><b>Status line</b> (bottom): what just happened ("Renamed 42 files", "3 problems"…).</li>
+</ul>
+<h3>Files Only (F11)</h3>
+<p><span class="menu">View › Files Only</span> (<kbd>F11</kbd>) hides the methods panel so the file list fills the window. This is handy for checking long names. Press <kbd>F11</kbd> again to bring the methods back.</p>
+<figure class="half"><img src="img/main_window_aurora.webp" alt="The same renamer window in the light Aurora finish" loading="lazy"><figcaption>The same window in AURORA.</figcaption></figure>
+</section>
+
+<!-- 3 -->
+<section class="chapter" id="files">
+<h2>03 · Renamer</h2>
+<div class="title">Adding files</div>
+<p>There are four ways to fill the list:</p>
+<ol class="steps">
+  <li><b>Drag and drop</b> files or folders from Explorer onto the list.</li>
+  <li><span class="menu">File › Add Files…</span> (<kbd>Ctrl</kbd>+<kbd>O</kbd>) or <span class="menu">File › Add Folder…</span> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>).</li>
+  <li>Right-click in Explorer › <b>Rename with PR7-H</b> (if you chose that when installing).</li>
+  <li>From the <a href="#library">FILES</a> section, MOVIES, TV SHOWS or MUSIC with <span class="btn">SEND TO RENAMER</span>.</li>
+</ol>
+<h3>How folders are added</h3>
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Effect when you add a folder</th></tr>
+<tr><td><span class="chk">SUBFOLDERS</span></td><td>Off: only the files directly in the folder. On: the files in every subfolder too, all the way down.</td></tr>
+<tr><td><span class="chk">FOLDERS TOO</span></td><td>The folders themselves go in the list as well, so they can be renamed. A folder has no extension, so a method set to "extension" leaves it alone.</td></tr>
+</table></div>
+<p>Files already in the list aren't added twice. The list is kept in natural order, so "Episode 2" comes before "Episode 10".</p>
+<h3>Filter</h3>
+<p>Type part of a name, or extensions like <code>.mkv,.mp4</code>, in the filter box. <b>Only the files shown are numbered and renamed.</b> This lets you load a whole folder and rename just the videos in it.</p>
+<h3>Removing files from the list</h3>
+<p><span class="menu">File › Remove Selected from List</span> (<kbd>Delete</kbd>) and <span class="menu">File › Clear List</span> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Delete</kbd>) only take files out of the list. Nothing on disk is touched.</p>
+</section>
+
+<!-- 4 -->
+<section class="chapter" id="methods">
+<h2>04 · Renamer</h2>
+<div class="title">Rename methods</div>
+<p>A new name is built by running the file's name through every <b>checked</b> method, <b>top to bottom</b>. The output of method 1 is the input of method 2, and so on. Add methods with <span class="menu">Methods › Add Method</span> or the <span class="btn">ADD METHOD</span> button. Reorder them with <kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>↓</kbd>. Untick a method to try the batch without it; ticking it again brings it back with its settings.</p>
+<div class="note"><b>Apply to</b>Every method has an <b>APPLY TO</b> setting: <b>name</b> (the default), <b>extension</b> or <b>both</b>. For example, New Case set to "extension" turns <code>.JPG</code> into <code>.jpg</code> and leaves the name alone.</div>
+
+<div class="method"><h3><span class="n">01</span>REPLACE</h3>
+<p>Finds text and replaces it.</p>
+<ul>
+  <li><b>Text to find</b> / <b>Replace with</b> (leave "Replace with" empty to delete the text).</li>
+  <li><b>Occurrence</b>: All, First or Last.</li>
+  <li><span class="chk">CASE SENSITIVE</span>: off, "the" also matches "The".</li>
+  <li><span class="chk">USE REGULAR EXPRESSIONS</span>: the find text is a pattern; <code>\1</code> in the replacement is the first group.</li>
+</ul>
+<div class="example"><span>My.Holiday.Video</span><span class="arrow">→</span><span class="to">My Holiday Video</span><span>find <code>.</code></span><span class="arrow"></span><span>replace with a space</span></div>
+</div>
+
+<div class="method"><h3><span class="n">02</span>REMOVE</h3>
+<p>Takes characters out, either by position or by kind.</p>
+<ul>
+  <li><b>From position</b> (counted from 0: the first character is position 0) and <b>Number of characters</b>; <span class="chk">COUNT FROM THE END</span> counts from the right.</li>
+  <li>By kind: <span class="chk">DIGITS</span>, <span class="chk">SPACES</span>, <span class="chk">ILLEGAL CHARACTERS</span> (<code>\ / : * ? " &lt; &gt; |</code>), <span class="chk">BRACKETS</span> (<code>( ) [ ] { }</code>), <span class="chk">PUNCTUATION</span> (<code>! @ # $ % ^ &amp; ~ ; ' , .</code>), <span class="chk">EVERY SPECIAL CHARACTER</span>.</li>
+</ul>
+<div class="example"><span>IMG_20240501_123456</span><span class="arrow">→</span><span class="to">20240501_123456</span><span>position 0, 4 characters</span></div>
+</div>
+
+<div class="method"><h3><span class="n">03</span>INSERT</h3>
+<p>Puts text in at a position: 0 is the start. <span class="chk">COUNT FROM THE END</span> counts from the right, so 0 is the end.</p>
+<div class="example"><span>Report</span><span class="arrow">→</span><span class="to">Report FINAL</span><span>text " FINAL", from the end, 0</span></div>
+</div>
+
+<div class="method"><h3><span class="n">04</span>NEW CASE</h3>
+<p>lower case, UPPER CASE, <b>Title Case</b>, Sentence case (only the first letter capital) or sWAP cASE. Title Case capitalizes every word the way the original Paragon Publisher did: contractions stay right, so "it's" becomes "It's" and never "It'S".</p>
+<div class="example"><span>it's a long way down</span><span class="arrow">→</span><span class="to">It's A Long Way Down</span></div>
+</div>
+
+<div class="method"><h3><span class="n">05</span>ADD NUMBER</h3>
+<p>Numbers the files in the order they appear in the list (sort the list first if you need a different order).</p>
+<ul>
+  <li><b>Start at</b>, <b>Step</b>, <b>Digits</b> (zero padding: 3 gives 001).</li>
+  <li><b>Where</b>: Before the name, After the name, or Instead of the name. Plus a <b>Separator</b>.</li>
+</ul>
+<div class="example"><span>beach.jpg</span><span class="arrow">→</span><span class="to">001 - beach.jpg</span></div>
+</div>
+
+<div class="method"><h3><span class="n">06</span>TV EPISODE</h3>
+<p>Gives files episode numbers in order.</p>
+<ul>
+  <li><b>Show name</b> (optional), <b>Season</b>, <b>First episode</b>, <b>Episode step</b>.</li>
+  <li><b>Episodes per season</b>: 0 means one season. With 10, the 11th file becomes S02E01.</li>
+  <li><b>Format</b>: <code>S00E00</code>, <code>00x00</code>, <code>0x00</code>, <code>Season 0 Episode 0</code>, <code>s0e0</code>.</li>
+  <li><b>Where</b> and <b>Separator</b>, as in Add Number.</li>
+</ul>
+<div class="example"><span>pilot.mkv</span><span class="arrow">→</span><span class="to">Firefly - S01E01 - pilot.mkv</span></div>
+</div>
+
+<div class="method"><h3><span class="n">07</span>DATE AND TIME</h3>
+<p>Adds a date. The date can be the <b>file modified date</b>, the <b>file created date</b>, the <b>date taken</b> (a photo's EXIF; a photo without one uses its modified date, as Advanced Renamer does) or <b>today</b>.</p>
+<ul>
+  <li><b>Format</b> (strftime): <code>%Y</code> year, <code>%m</code> month, <code>%d</code> day, <code>%H</code> hour, <code>%M</code> minute, <code>%S</code> second. A colon becomes a dash, because Windows refuses colons in names.</li>
+  <li><b>Where</b> and <b>Separator</b>.</li>
+</ul>
+<div class="example"><span>DSC0042.jpg</span><span class="arrow">→</span><span class="to">2024-05-01 DSC0042.jpg</span><span>date taken, <code>%Y-%m-%d</code></span></div>
+</div>
+
+<div class="method"><h3><span class="n">08</span>TAGS AND METADATA</h3>
+<p>Builds the name from a pattern of the file's own details.</p>
+<ul>
+  <li>Music: <code>{artist}</code> <code>{title}</code> <code>{album}</code> <code>{albumartist}</code> <code>{track}</code> <code>{track:2}</code> (two digits) <code>{year}</code> <code>{genre}</code> <code>{composer}</code> <code>{discnumber}</code></li>
+  <li>Photos: <code>{make}</code> <code>{model}</code> <code>{width}</code> <code>{height}</code></li>
+  <li>Any file: <code>{size}</code>, <code>{n}</code> (its number in the list), <code>{original}</code> (its current name).</li>
+  <li><b>When a tag is missing</b>: the fallback. <code>{original}</code> keeps the name it had.</li>
+</ul>
+<div class="example"><span>track03.mp3</span><span class="arrow">→</span><span class="to">03 Money.mp3</span><span>pattern <code>{track:2} {title}</code></span></div>
+</div>
+
+<div class="method"><h3><span class="n">09</span>SWAP</h3>
+<p>Swaps the parts on either side of a <b>separator</b>. <span class="chk">ONLY THE SELECTED FILES</span> swaps only the rows you've selected in the list. That is how the original Paragon Publisher did it, and it's handy when only some files have the parts the wrong way round.</p>
+<div class="example"><span>Money - Pink Floyd</span><span class="arrow">→</span><span class="to">Pink Floyd - Money</span><span>separator <code> - </code></span></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section class="chapter" id="preview">
+<h2>05 · Renamer</h2>
+<div class="title">Preview &amp; problems</div>
+<p>The <span class="new">NEW FILENAME</span> column updates as you type, a moment after you stop, so a long list stays smooth. A name that would change is shown in <span class="new">orange</span>. Nothing is renamed until you press <span class="btn go">START BATCH</span>.</p>
+<p>The <span class="bad">PROBLEM</span> column lists anything that would make Windows refuse a name or lose a file. <b>While any new name has a problem, the batch won't start.</b></p>
+<div class="table-wrap"><table>
+<tr><th>Problem</th><th>Why it's refused</th></tr>
+<tr><td class="bad">Empty name</td><td>Every method together removed the whole name.</td></tr>
+<tr><td class="bad">Illegal characters</td><td><code>\ / : * ? " &lt; &gt; |</code> aren't allowed in Windows names. Use a Remove method with "Illegal characters".</td></tr>
+<tr><td class="bad">Ends with a dot or space</td><td>Windows silently drops a trailing dot or space, which would give a different name than the one you saw.</td></tr>
+<tr><td class="bad">Reserved name</td><td>CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are device names in Windows.</td></tr>
+<tr><td class="bad">Duplicate</td><td>Two files would get the same name. Windows doesn't care about case, so "A.txt" and "a.txt" count as the same.</td></tr>
+<tr><td class="bad">Already exists</td><td>A file outside the batch already has that name, or a file in the batch keeps that name.</td></tr>
+</table></div>
+<p>Names that swap with each other or move along a chain ("1→2, 2→3") are fine. PR7-H moves them through a temporary name, so nothing is ever overwritten.</p>
+</section>
+
+<!-- 6 -->
+<section class="chapter" id="batch">
+<h2>06 · Renamer</h2>
+<div class="title">Start batch, undo, log</div>
+<h3>START BATCH</h3>
+<p><span class="btn go">START BATCH</span> or <kbd>Ctrl</kbd>+<kbd>R</kbd> renames every shown file whose name changes. PR7-H never overwrites a file. If a single file can't be renamed (it's open in another program, say), that file is put back as it was and listed afterwards. The rest of the batch still goes through.</p>
+<h3>UNDO BATCH</h3>
+<p><span class="btn">UNDO</span>, <span class="menu">Batch › Undo Batch</span> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> renames the last batch back. PR7-H keeps the <b>last 50 batches</b>, even after a restart, so you can undo one after another. Media renames count as batches too (movies to "Title (Year)", TV episodes, Tag → Filename), so Undo covers them as well.</p>
+<h3>Export Log</h3>
+<p><span class="menu">File › Export Log…</span> saves the last batch's old and new names as <b>TXT</b>, <b>CSV</b> (for Excel) or <b>JSON</b>.</p>
+</section>
+
+<!-- 7 -->
+<section class="chapter" id="presets">
+<h2>07 · Renamer</h2>
+<div class="title">Presets</div>
+<p>A preset is a saved list of methods with all their settings. The <span class="menu">Presets</span> menu and the <span class="btn">PRESETS</span> button hold:</p>
+<ul>
+  <li><b>Your presets</b>: click one to load it. It replaces the current methods.</li>
+  <li><b>Save Preset…</b>: saves the current methods under a name.</li>
+  <li><b>Load Preset File…</b>: a preset <code>.json</code> from anywhere, for example one a friend sent you.</li>
+  <li><b>Import PyRenamer Presets</b>: converts the original Paragon Publisher's presets (from your <code>.pyrenamer\presets</code> folder) into PR7-H presets, method by method.</li>
+  <li><b>Manage Presets…</b>: every preset with the date it was saved; <span class="btn">LOAD</span> or <span class="btn">DELETE</span>.</li>
+  <li><b>Open Presets Folder</b>: the folder in Explorer, for backing up or copying presets to another PC.</li>
+</ul>
+</section>
+
+<!-- 8 -->
+<section class="chapter" id="media-setup">
+<h2>08 · Media</h2>
+<div class="title">Media settings</div>
+<p><span class="menu">File › Media Settings…</span> sets up everything the media sections need:</p>
+<ul>
+  <li><b>TMDB API key</b> and <b>Fanart.tv API key</b>. <span class="btn">GET A KEY</span> opens each site's sign-up page. <span class="chk">SHOW THE KEYS</span> shows what you typed. Your keys are kept in <b>Windows Credential Manager</b>, not in a plain file.</li>
+  <li><b>Library folders</b> for movies, TV and music: <span class="btn">ADD FOLDER</span> / <span class="btn">REMOVE</span>. Each section can also have several folders (its <span class="btn">FOLDERS</span> button).</li>
+  <li><b>Genres</b>: a genre you type into the genre chips that isn't in the list is remembered for next time.</li>
+  <li><span class="btn">IMPORT PYRENAMER SETTINGS</span> brings in the original program's keys, folders and genres in one go.</li>
+</ul>
+<div class="note"><b>Why your own keys</b>TMDB and Fanart.tv give every user a free key. PR7-H ships with none, so your scraping never depends on anyone else's limits.</div>
+</section>
+
+<!-- 9 -->
+<section class="chapter" id="movies">
+<h2>09 · Media</h2>
+<div class="title">Movies</div>
+<figure><img src="img/movies.webp" alt="The Movies section: a list of movies with NFO, poster and fanart marks, and the selected movie's fanart, poster and plot" loading="lazy"><figcaption>MOVIES: the library on the left; the selected movie's fanart, poster, plot and ids on the right.</figcaption></figure>
+<h3>The library</h3>
+<p>PR7-H reads your movie folders the way tinyMediaManager does. It handles a folder per movie, collections inside folders, or many movies' files side by side in one folder. Every movie shows its title, its year, and marks for whether it has an <b>NFO</b>, <b>poster</b>, <b>fanart</b> and <b>logo</b>.</p>
+<ul>
+  <li><b>Filter</b> by title, year or genre. Quick filters: "No NFO", "No poster", "No fanart". This is the fastest way to find what still needs scraping.</li>
+  <li><b>Sort</b> by name, date added, year or rating.</li>
+  <li>The last scan is kept, so the library opens at once. <span class="btn">UPDATE SOURCES</span> looks at the folders again for new or removed movies.</li>
+</ul>
+<h3>SEARCH &amp; SCRAPE: the Movie Editor</h3>
+<ol class="steps">
+  <li>Select a movie and press <span class="btn">SEARCH &amp;&amp; SCRAPE</span> (or <span class="btn">OPEN EDITOR</span> for one already scraped).</li>
+  <li>A movie without an NFO is searched on TMDB by itself, using its folder or file name. Pick the right result, or change the title or year and press <span class="btn">SEARCH</span> again.</li>
+  <li>Check the fields: title, original and sort title, set (collection), tagline, dates, runtime, certification, director, writers, ids (IMDb, TMDB), trailer, plot, genres (chips), studios, countries, tags (chips), rating.</li>
+  <li><b>STREAM DETAILS</b> (video, audio, subtitles) come from the file itself with ffprobe, if FFmpeg is installed.</li>
+  <li><span class="btn go">SAVE</span> writes the Kodi NFO and downloads the artwork: poster, fanart, landscape, logo, clearart, banner, disc art.</li>
+</ol>
+<figure><img src="img/movie_editor.webp" alt="The Movie Editor with poster, fanart and logo pictures and the movie's fields" loading="lazy"><figcaption>The Movie Editor. Click any picture to choose another (see <a href="#artwork">Artwork</a>).</figcaption></figure>
+<h3>The other buttons</h3>
+<div class="table-wrap"><table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><span class="btn">RENAME</span></td><td>Renames the selected movies to <b>"Title (Year)"</b>: the video, every file named after it (NFO, subtitles, "-poster.jpg"…) and the movie's own folder. This is a batch, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it.</td></tr>
+<tr><td><span class="btn">DOWNLOAD MISSING ART</span></td><td>For the selected scraped movies, downloads every kind of artwork they don't have yet. Artwork that's already there is kept.</td></tr>
+<tr><td><span class="btn">RESCAN MOVIE</span></td><td>Reads that one movie's folder again after you've changed something by hand.</td></tr>
+<tr><td><span class="btn">OPEN FOLDER</span></td><td>Opens the movie's folder in Explorer.</td></tr>
+<tr><td><span class="btn">SEND TO RENAMER</span></td><td>Puts the movie's files into the renamer list for any other renaming.</td></tr>
+</table></div>
+<p>Where artwork is saved: in a movie's own folder it's <code>poster.jpg</code>, <code>fanart.jpg</code>, <code>logo.png</code>… (Kodi's names). For movies sharing a folder it's <code>&lt;video name&gt;-poster.jpg</code>, so two movies never overwrite each other's pictures.</p>
+</section>
+
+<!-- 10 -->
+<section class="chapter" id="artwork">
+<h2>10 · Media</h2>
+<div class="title">Artwork</div>
+<p>When scraping, PR7-H picks each picture by itself, the way tinyMediaManager does: <b>your language first</b>, then pictures <b>without text</b>, then the <b>best voted</b> (or Fanart.tv's most liked).</p>
+<p>To choose one yourself, click any picture in the Movie or TV Editor. The <b>image chooser</b> shows everything TMDB and Fanart.tv have for that kind as a grid of small copies, with each one's size and language (or likes). Click one and it's used when you save.</p>
+<figure class="half"><img src="img/image_chooser.webp" alt="The image chooser: a grid of poster thumbnails with sizes and languages" loading="lazy"><figcaption>The image chooser.</figcaption></figure>
+<div class="table-wrap"><table>
+<tr><th>Kind</th><th>From</th><th>Used for</th></tr>
+<tr><td>Poster</td><td>TMDB, Fanart.tv</td><td>The cover in Kodi's lists.</td></tr>
+<tr><td>Fanart</td><td>TMDB, Fanart.tv</td><td>The full-screen background.</td></tr>
+<tr><td>Landscape, logo</td><td>TMDB, Fanart.tv</td><td>Kodi skins' wide views.</td></tr>
+<tr><td>Clearart, banner, disc art</td><td>Fanart.tv</td><td>Skins that use them. A Fanart.tv key is needed.</td></tr>
+<tr><td>Character art, season posters</td><td>Fanart.tv / TMDB</td><td>TV shows.</td></tr>
+</table></div>
+</section>
+
+<!-- 11 -->
+<section class="chapter" id="tv">
+<h2>11 · Media</h2>
+<div class="title">TV shows</div>
+<figure><img src="img/tv.webp" alt="The TV Shows section: a tree of shows, seasons and episodes with marks, and the selected show's artwork" loading="lazy"><figcaption>TV SHOWS: shows, seasons and episodes in a tree.</figcaption></figure>
+<h3>The library</h3>
+<p>Shows, seasons and episodes appear in a tree. Each show shows how many of its episodes have NFOs, plus marks for its NFO, poster, fanart and episode thumbs. PR7-H finds episodes whether or not they're in "Season 1" folders, and reads their numbers from names like <code>S01E02</code>, <code>1x02</code>, <code>Season 1 Episode 2</code>, or "Episode 2" inside a season folder.</p>
+<h3>SEARCH &amp; SCRAPE: the TV Editor</h3>
+<p>The TV Editor holds the whole show:</p>
+<ul>
+  <li><b>The show</b>: title, status, ids (incl. TVDB), genres, networks, creators, plot.</li>
+  <li><b>Artwork</b>: poster, fanart, clearart, banner, character art, season posters (click to choose).</li>
+  <li><b>Every episode</b>, matched to TMDB by season and episode number: title, aired date, rating, runtime, directors, writers, guest stars, plot. Use <span class="btn">◀ PREV</span> / <span class="btn">NEXT ▶</span> to step through them.</li>
+  <li>Per episode: <span class="btn">FETCH FROM TMDB</span> (that episode again) and <span class="btn">CAPTURE FRAME</span>, which grabs a thumb from the video itself with FFmpeg when TMDB has no still.</li>
+</ul>
+<p><span class="btn go">SAVE</span> writes <code>tvshow.nfo</code>, the artwork and season posters in the <b>show's own folder</b>, and every episode's <code>&lt;video&gt;.nfo</code> and <code>&lt;video&gt;-thumb.jpg</code> beside it, all at once. The tick boxes beside SAVE choose what it writes: <span class="chk">TVSHOW.NFO</span>, <span class="chk">EPISODE NFOS AND THUMBS</span>, <span class="chk">RENAME EPISODES</span>.</p>
+<figure><img src="img/tv_editor.webp" alt="The TV Editor: the show's artwork and fields on top, the episode list and the selected episode's fields below" loading="lazy"><figcaption>The TV Editor.</figcaption></figure>
+<h3>The other buttons</h3>
+<div class="table-wrap"><table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><span class="btn">SCRAPE EPISODES</span></td><td>Fetches every episode of the selected scraped shows from TMDB in one go. With <span class="chk">RENAME</span> ticked it renames them first, so the NFOs are written under the new names.</td></tr>
+<tr><td><span class="btn">RENAME</span> / <span class="btn">RENAME EPISODES</span></td><td>Names episodes <b>"Show - S01E02 - Title"</b>. Their NFOs, thumbs and subtitles move with them. Undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</td></tr>
+<tr><td><span class="btn">DOWNLOAD MISSING ART</span></td><td>Show artwork and season posters the shows don't have yet.</td></tr>
+<tr><td><span class="btn">RESCAN SHOW</span>, <span class="btn">OPEN FOLDER</span>, <span class="btn">SEND TO RENAMER</span></td><td>As in Movies.</td></tr>
+</table></div>
+</section>
+
+<!-- 12 -->
+<section class="chapter" id="music">
+<h2>12 · Media</h2>
+<div class="title">Music</div>
+<figure><img src="img/music.webp" alt="The Music section: artists, their albums with covers, and the album's tracks with tags" loading="lazy"><figcaption>MUSIC: artists, their albums with covers, the album's tracks.</figcaption></figure>
+<h3>The library</h3>
+<p>PR7-H expects a folder per artist and a folder per album. Tracks lying straight in an artist's folder count as an album too. Pick an artist to see their albums (with covers), and an album to see its tracks with their tags. <span class="btn">UPDATE SOURCES</span> rescans; <span class="btn">RESCAN ALBUM</span> reads one album again.</p>
+<h3>The Tag Editor</h3>
+<p>Open it with <span class="btn">TAG EDITOR</span>, or with <span class="menu">Tags › Tag Editor…</span> (<kbd>Ctrl</kbd>+<kbd>T</kbd>) on the files in the renamer list.</p>
+<ul>
+  <li>Step through the files one at a time (◀ ▶), or edit them together.</li>
+  <li>Fields: title, artist, album, album artist, composer, year, track, disc, BPM, mood, conductor, copyright, encoded by, comment. Genres and record labels are chips.</li>
+  <li><b>Cover art</b>: add, remove, or save it as a picture. A PNG cover stays PNG.</li>
+  <li><span class="btn">SAVE TO ALL…</span> lets you choose which fields go to every file.</li>
+  <li><span class="btn">APPLY CHANGES TO ALL FILES</span> writes <b>only the fields you changed</b>. Your track titles are never copied onto every song.</li>
+  <li><span class="btn">REVERT</span> undoes unsaved edits. <span class="btn">REMOVE ALL TAGS</span> clears a file completely.</li>
+</ul>
+<figure class="half"><img src="img/tag_editor.webp" alt="The Tag Editor with the cover on the left and the tag fields on the right" loading="lazy"><figcaption>The Tag Editor.</figcaption></figure>
+<div class="note"><b>MP3s</b>If a format can't hold a field, PR7-H tells you instead of silently dropping it. On MP3s, comment, BPM, label, copyright, conductor, mood and encoded-by are all written, and they survive in every player.</div>
+<h3>Tag → Filename and Filename → Tag</h3>
+<ul>
+  <li><span class="btn">TAG → FILENAME</span>: renames files from a pattern of their tags, e.g. <code>{track:2} - {title}</code>, with a preview. It's a batch, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it, and it can't overwrite anything.</li>
+  <li><span class="btn">FILENAME → TAG</span>: reads tags out of names, e.g. <code>{artist} - {title}</code> from "Pink Floyd - Money.mp3", with a preview before it writes.</li>
+</ul>
+<h3>MusicBrainz</h3>
+<ul>
+  <li><span class="btn">MUSICBRAINZ LOOKUP</span>: look up one song and take its tags.</li>
+  <li><span class="btn">ALBUM LOOKUP</span>: find the album, and <span class="btn">AUTO-MATCH</span> pairs its tracks with your files (by track number and the words of the title, in the tags and in the file names). Check the pairs, then <span class="btn">APPLY TAGS</span>. This writes every track's tags and the cover, and with <span class="chk">INCLUDE COVER ART</span> it also saves <code>cover.jpg</code> in the folder.</li>
+</ul>
+<p>MusicBrainz asks for at most one request a second, so a big album takes a few seconds. That's expected.</p>
+<h3>PR7-L</h3>
+<p>If the family's audio app PR7-L is installed, <span class="btn">OPEN IN PR7-L</span> hands it the album's files.</p>
+</section>
+
+<!-- 13 -->
+<section class="chapter" id="library">
+<h2>13 · Files</h2>
+<div class="title">The file library</div>
+<figure><img src="img/files.webp" alt="The Files section: a folder's files with type filters and tick boxes" loading="lazy"><figcaption>FILES: choose what goes to the renamer.</figcaption></figure>
+<p>The original Paragon Publisher's File Library. Use it to pick exactly which files to rename from a big folder.</p>
+<ol class="steps">
+  <li><span class="btn">CHANGE FOLDER</span> picks the folder. PR7-H remembers it. <span class="chk">SUBFOLDERS</span> adds the files of every subfolder too.</li>
+  <li>Narrow the list by type (<b>ALL</b>, <b>VIDEO</b>, <b>AUDIO</b>, <b>IMAGES</b>, <b>DOCUMENTS</b>) and by typing part of a name in the filter.</li>
+  <li>Tick files (double-click a row ticks it too). <span class="btn">SELECT ALL</span> ticks every file shown; <span class="btn">SELECT NONE</span> unticks them.</li>
+  <li><span class="btn go">SEND TO RENAMER</span> opens the renamer with the ticked files in its list.</li>
+</ol>
+<p>The footer counts "shown of all files · selected". <span class="btn">REFRESH</span> reads the folder again; <span class="btn">OPEN FOLDER</span> opens it in Explorer. Hidden files (names starting with a dot) are left out.</p>
+</section>
+
+<!-- 14 -->
+<section class="chapter" id="harvester">
+<h2>14 · Harvester</h2>
+<div class="title">Download and organize videos</div>
+<figure><img src="img/harvester.webp" alt="The Harvester: source and destination folders, show options, download options, the fix buttons and the log" loading="lazy"><figcaption>HARVESTER: folders and show options on the left, downloads on the right, the log underneath.</figcaption></figure>
+<p>The Harvester does two jobs. It <b>downloads</b> videos with yt-dlp, and it <b>organizes</b> videos into Kodi TV show folders, with numbered episodes, NFOs and plots taken from YouTube. You can use either job alone or both together.</p>
+<h3>First: yt-dlp and FFmpeg</h3>
+<p><span class="btn">YT-DLP</span> downloads yt-dlp into PR7-H's data folder, or updates it. Once a day at startup, PR7-H checks whether a newer yt-dlp is out and offers to update it. YouTube changes often, and an old yt-dlp is the usual reason downloads fail. FFmpeg is needed to merge video and audio and to read video details.</p>
+<h3>Folders and show options</h3>
+<ul>
+  <li><b>SOURCE</b>: where downloads land and where unorganized videos wait. <b>DESTINATION</b>: your Kodi TV folder. <span class="btn">BROWSE</span> for each.</li>
+  <li><b>GENRE</b>: the default genre for new shows.</li>
+  <li><b>NFOs</b>: "Keep existing NFOs" or "Overwrite NFOs".</li>
+  <li><b>CHANNEL</b>: the YouTube @handle or channel link where plots are searched by title.</li>
+  <li><b>Playlist</b> with <span class="btn">MATCH PLAYLIST</span>: matches files to a playlist's videos by title, and asks you when it isn't sure.</li>
+  <li><span class="chk">ASK FOR EACH NEW SHOW</span>: a new show opens a dialog for its summary, genre and channel.</li>
+</ul>
+<h3>Downloading</h3>
+<div class="table-wrap"><table>
+<tr><th>Setting</th><th>Choices</th></tr>
+<tr><td>Links</td><td>Video, playlist or channel links, one per line.</td></tr>
+<tr><td>MODE</td><td>Video, or Audio only.</td></tr>
+<tr><td>QUALITY</td><td>Best, 2160p, 1440p, 1080p, 720p, 480p (the best up to that).</td></tr>
+<tr><td>CONTAINER / AUDIO</td><td>mkv or mp4; audio as mp3, m4a, opus, flac or wav.</td></tr>
+<tr><td><span class="chk">PREFER H.264</span></td><td>Plays everywhere. Older TVs and Kodi boxes can't decode VP9 or AV1.</td></tr>
+<tr><td>ITEMS · AFTER</td><td>Which items of a playlist (e.g. <code>1-20</code>); only videos uploaded after a date (<code>YYYYMMDD</code>).</td></tr>
+<tr><td>MIN / MAX LENGTH</td><td>Skip shorts or very long streams.</td></tr>
+<tr><td><span class="chk">SKIP DOWNLOADED</span></td><td>Keeps an archive (<code>.paragon_archive.txt</code> in the source folder), so a video is never downloaded twice. <span class="btn">RESET ARCHIVE</span> forgets it.</td></tr>
+<tr><td><span class="chk">WHOLE PLAYLIST</span></td><td>A link to a video inside a playlist gets the whole playlist.</td></tr>
+<tr><td>COOKIES</td><td>From a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi) or a <code>cookies.txt</code>. This is for age-restricted or members-only videos.</td></tr>
+<tr><td>Extra arguments</td><td>Anything else yt-dlp accepts.</td></tr>
+</table></div>
+<p><span class="btn go">DOWNLOAD</span> starts. A progress bar and the log follow along, and <span class="btn">STOP</span> stops. Long jobs end with a sound and a message, so you can do something else meanwhile.</p>
+<h3>Subscriptions</h3>
+<p><span class="btn">SUBSCRIPTIONS</span> keeps a list of channels and playlists and shows when you last pulled each. <span class="btn">PULL NEW</span> downloads only what each one has that's new since then.</p>
+<h3>Organizing</h3>
+<ul>
+  <li><span class="btn">PROCESS ONCE</span> organizes everything in the source folder now. A subfolder is a show, and its videos are episodes. Files lying straight in the source folder must be named <code>Show - Title.ext</code>.</li>
+  <li><span class="btn">MONITOR</span> keeps watching the source folder and organizes every video that lands in it, until <span class="btn">STOP</span>.</li>
+  <li><span class="btn">DOWNLOAD + ORGANIZE</span> downloads, then organizes what came in.</li>
+</ul>
+<p>Each episode is numbered on from its show's counter (a new season starts after 24 episodes) and gets a long, descriptive name:</p>
+<div class="example"><span class="to">01x03 - Title - Show - Genre - 1080 - 2 - AAC - None</span></div>
+<p>It also gets an episode NFO whose plot is the video's YouTube description, with links, promotion and lyrics left out. The NFO keeps the YouTube id so it can be found again. The show gets a <code>tvshow.nfo</code>. Emoji are always left out, because Kodi's MySQL database refuses them.</p>
+<h3>Fixes</h3>
+<div class="table-wrap"><table>
+<tr><th>Button</th><th>What it fixes</th></tr>
+<tr><td><span class="btn">RESET SHOW</span></td><td>Restarts a show's counter, so the next file is 01x01.</td></tr>
+<tr><td><span class="btn">FIX TITLES</span></td><td>Cleans the episode titles again with the current rules, keeps the NFO titles in step and takes emoji out of plots.</td></tr>
+<tr><td><span class="btn">FIX GENRE</span></td><td>Changes the genre in every episode name and every tvshow.nfo / episode NFO under a folder.</td></tr>
+<tr><td><span class="btn">FIX PLOTS</span></td><td>Fetches each episode's plot from its YouTube description again: by the id kept in its NFO, else matched in the playlist, else searched by title on the show's channel.</td></tr>
+<tr><td><span class="btn">PRUNE</span></td><td>Lists episodes shorter or longer than a length. Tick the ones to remove, then <span class="btn">DELETE TICKED</span>.</td></tr>
+<tr><td><span class="btn">FIX MOVIES</span></td><td>Fills in missing stream details and taglines in movie NFOs.</td></tr>
+<tr><td><span class="btn">IMPORT SHOWS</span></td><td>Brings in the Paragon Harvester script's <code>summaries.json</code> (show counters, summaries, genres).</td></tr>
+</table></div>
+</section>
+
+<!-- 15 -->
+<section class="chapter" id="keys">
+<h2>15 · Reference</h2>
+<div class="title">Shortcuts &amp; menus</div>
+<div class="table-wrap"><table>
+<tr><th>Keys</th><th>Action</th><th>Menu</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Add files</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Add folder</td><td>File</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Remove selected from the list</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>Clear the list</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>↓</kbd></td><td>Move the selected method up / down</td><td>Methods</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Tag Editor on the list's audio files</td><td>Tags</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Start batch</td><td>Batch</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo batch</td><td>Batch</td></tr>
+<tr><td><kbd>F11</kbd></td><td>Files only</td><td>View</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>F4</kbd></td><td>Exit</td><td>File</td></tr>
+</table></div>
+<div class="grid2">
+  <div class="card"><h4>FILE</h4><p>Add Files…, Add Folder…, Remove Selected, Clear List, Media Settings…, Export Log…, Exit</p></div>
+  <div class="card"><h4>METHODS</h4><p>Add Method ›, Move Up, Move Down, Remove Method, Remove All Methods</p></div>
+  <div class="card"><h4>PRESETS</h4><p>Your presets, Save Preset…, Load Preset File…, Import PyRenamer Presets, Manage Presets…, Open Presets Folder</p></div>
+  <div class="card"><h4>TAGS</h4><p>Tag Editor…, MusicBrainz Album Lookup…, Tag → Filename…, Filename → Tag…</p></div>
+  <div class="card"><h4>BATCH</h4><p>Start Batch, Undo Batch</p></div>
+  <div class="card"><h4>VIEW · HELP</h4><p>OBSIDIAN, AURORA, Files Only · Check for Updates…, About</p></div>
+</div>
+</section>
+
+<!-- 16 -->
+<section class="chapter" id="data">
+<h2>16 · Reference</h2>
+<div class="title">Where things are kept</div>
+<div class="table-wrap"><table>
+<tr><th>What</th><th>Where</th></tr>
+<tr><td>Undo history (50 batches)</td><td><code>%APPDATA%\Paragon\PR7-H\history.json</code></td></tr>
+<tr><td>Presets</td><td><code>%APPDATA%\Paragon\PR7-H\presets\</code></td></tr>
+<tr><td>Library caches (movies, TV, music)</td><td><code>%APPDATA%\Paragon\PR7-H\cache\</code></td></tr>
+<tr><td>Harvester show counters</td><td><code>%APPDATA%\Paragon\PR7-H\harvester\summaries.json</code></td></tr>
+<tr><td>yt-dlp (when PR7-H fetched it)</td><td><code>%APPDATA%\Paragon\PR7-H\</code></td></tr>
+<tr><td>Download archive</td><td><code>&lt;source folder&gt;\.paragon_archive.txt</code></td></tr>
+<tr><td>TMDB / Fanart.tv keys</td><td>Windows Credential Manager</td></tr>
+<tr><td>OBSIDIAN / AURORA</td><td>Shared by every Paragon app (<code>HKCU\Software\Paragon\Family</code>)</td></tr>
+</table></div>
+<p>Uninstalling (Windows Settings › Apps) removes the program and the Explorer menu, and leaves your data folder alone.</p>
+</section>
+
+<!-- 17 -->
+<section class="chapter" id="faq">
+<h2>17 · Help</h2>
+<div class="title">Troubleshooting</div>
+<h3>START BATCH does nothing</h3>
+<p>Some new name has a <span class="bad">problem</span>. Sort by the PROBLEM column to bring them to the top, then fix them (often a Remove method with "Illegal characters" is enough). Also check the filter: only files that are shown are renamed.</p>
+<h3>A file wasn't renamed</h3>
+<p>It was probably open in another program, or read-only. PR7-H put it back as it was and listed it. Close the program and run the batch again: the files already renamed won't change twice.</p>
+<h3>I renamed the wrong thing</h3>
+<p><kbd>Ctrl</kbd>+<kbd>Z</kbd>. Undo works for the last 50 batches, after a restart too, including movie, episode and tag renames.</p>
+<h3>Scraping says the key is missing or wrong</h3>
+<p>Open <span class="menu">File › Media Settings…</span>, tick <span class="chk">SHOW THE KEYS</span> and check the TMDB key (use the "API Key", not the long "Read Access Token").</p>
+<h3>No stream details, no CAPTURE FRAME</h3>
+<p>Install FFmpeg and make sure <code>ffprobe</code> / <code>ffmpeg</code> are on your PATH, then rescan.</p>
+<h3>Harvester downloads fail</h3>
+<p>Press <span class="btn">YT-DLP</span> to update yt-dlp first. For age-restricted or members-only videos, set COOKIES to the browser you're signed in with.</p>
+<h3>The Explorer menu is missing</h3>
+<p>Run the installer again and tick the Explorer option. On Windows 11 the entry is under "Show more options".</p>
+</section>
+
+<footer>Paragon PR7-H · a Paragon family app</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, btns = document.querySelectorAll('.finish button');
+  function set(t) {
+    root.setAttribute('data-theme', t);
+    btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === t)); });
+    try { localStorage.setItem('pr7h-manual-finish', t); } catch (e) {}
+  }
+  var saved = null;
+  try { saved = localStorage.getItem('pr7h-manual-finish'); } catch (e) {}
+  if (saved === 'light' || saved === 'dark') set(saved);
+  btns.forEach(function (b) { b.addEventListener('click', function () { set(b.dataset.set); }); });
+})();
+</script>
+</body>
+</html>
