@@ -51,6 +51,18 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
   scrape (your language, then the best voted), or click a picture in the editor to choose another.
 - **DOWNLOAD MISSING ART** fills in what scraped movies haven't got, keeping what's there.
 
+### TV shows (0.4.0)
+
+![TV shows](docs/screenshots/tv.png)
+
+- **The TV library**: shows, seasons, episodes, and which have NFOs, posters and thumbs.
+- **SEARCH & SCRAPE**: the TV Editor matches every episode file to TMDB by season and episode; check the show's and
+  each episode's fields, choose artwork and season posters, SAVE writes tvshow.nfo, every episode NFO and thumb.
+- **SCRAPE EPISODES** for whole shows at once, and **RENAME** to "Show - S01E02 - Title" (Undo Batch takes it back).
+- **CAPTURE FRAME**: an episode thumb from the video itself (FFmpeg).
+
+![TV Editor](docs/screenshots/tv_editor.png)
+
 ## Install
 
 Download `PR7-H-Setup-x.y.z.exe` from a release (or the latest build: Actions > build > artifacts). It installs for

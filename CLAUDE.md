@@ -39,6 +39,11 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
 - Artwork: `art.py` (no Qt: `choices(media_type, id, kind, source, tmdb, fanart, tvdb_id, season)`, `best`
   (language, no-text, votes / likes), `pick_all`), `artwork_ui.ImageChooser` (`chosen`), `media.download_missing_art`.
   Movie art names: `media.ART_FILES` in a movie's own folder, "<video>-poster.jpg" beside loose videos.
+- TV: `tv.py` (no Qt: `show_entry` / `scan_shows` / `load_shows` (cache "tv"), `episode_entry`, `match` (all
+  seasons), `fetch_seasons` (skips a season TMDB hasn't got), `save_show` (tvshow.nfo + `SHOW_ART` +
+  `season_poster_name` in the show's folder), `save_episode` ("<video>.nfo", "<video>-thumb.jpg"),
+  `episode_rename_pairs`, `scrape_episodes` (rename first, NFOs under the new names), `capture_frame`),
+  `tv_ui.py` (`TVPage` tree, `TVEditor`).
 - Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):

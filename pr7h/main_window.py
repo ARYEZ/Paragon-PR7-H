@@ -20,7 +20,7 @@ from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
 
 
-SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES")]
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS")]
 
 
 def stylesheet() -> str:
@@ -452,6 +452,9 @@ class MainWindow(QMainWindow):
         from .movies_ui import MoviesPage
         self.movies = MoviesPage(self)
         self.add_section("movies", self.movies)
+        from .tv_ui import TVPage
+        self.tv = TVPage(self)
+        self.add_section("tv", self.tv)
 
         sb = QStatusBar()
         self.count_label = QLabel("")

@@ -122,6 +122,39 @@ def editor(dlg):
 w.answers["dialog"] = editor
 w.movies.edit_selected()
 
+# TV SHOWS: a stand-in show (the editor finds the recorded show)
+tvlib = work / "TV"
+for title, year, n in (("The Northern Line", 2022, 8), ("Harbour Lights", 2019, 6)):
+    for season in (1, 2):
+        sd = tvlib / f"{title} ({year})" / f"Season {season}"
+        sd.mkdir(parents=True)
+        for e in range(1, n + 1):
+            (sd / f"{title.lower().replace(' ', '.')}.s{season:02d}e{e:02d}.mkv").write_text("x")
+    Image.new("RGB", (500, 750), (30, 40, 90)).save(tvlib / f"{title} ({year})" / "poster.jpg")
+nfo.write(str(tvlib / "Harbour Lights (2019)" / "tvshow.nfo"), nfo.tvshow_nfo({
+    "id": 1399, "title": "Harbour Lights", "year": "2019", "status": "Ended", "genres": ["Drama"],
+    "networks": ["Channel 7"], "overview": "A stand-in plot: a harbour, its lights, and the people who keep them on."}))
+media_ui.set_library_folders("tv", [str(tvlib)])
+w.show_section("tv")
+settle(1.0)
+w.tv.tree.expandAll()
+w.tv.tree.setCurrentItem(w.tv.tree.topLevelItem(0))
+shot(w, "tv")
+
+
+def tv_editor(dlg):
+    dlg.resize(1440, 900)
+    dlg.show()
+    settle(1.5)
+    dlg.tabs.setCurrentIndex(2)
+    settle(.5)
+    shot(dlg, "tv_editor")
+    return False
+
+
+w.answers["dialog"] = tv_editor
+w.tv.edit_selected()
+
 from pr7h.artwork_ui import ImageChooser  # noqa: E402
 ch = ImageChooser("movie", 603, "poster", "Quiet Engines")
 ch.resize(1000, 640)

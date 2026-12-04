@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+- TV SHOWS: the TV library, the way tinyMediaManager shows it: shows, seasons and episodes in a tree (episodes with
+  NFOs out of how many; NFO, poster, fanart, episode thumbs), from any number of library folders; episodes found in
+  "Season 1" folders or not, their numbers from the names (S01E02, 1x02, Season 1 Episode 2, or "Episode 2" in a
+  season folder).
+- SEARCH & SCRAPE opens the TV Editor (the original's): the show's fields (status, ids incl. TVDB, genres,
+  networks, creators), artwork incl. clearart, banner, character art and season posters, and every episode, matched
+  to TMDB by season and episode: title, aired, rating, runtime, directors, writers, guest stars, plot; FETCH FROM
+  TMDB and CAPTURE FRAME (a thumb from the video, with FFmpeg) per episode. SAVE writes tvshow.nfo, the artwork,
+  season posters, and every episode's NFO and thumb at once.
+- SCRAPE EPISODES: every episode of the selected scraped shows from TMDB in one go; RENAME (and RENAME EPISODES)
+  names them "Show - S01E02 - Title" with their NFOs, thumbs and subtitles. Undo Batch takes it back.
+- DOWNLOAD MISSING ART for shows (and season posters).
+- Fixed from the original: tvshow.nfo and the show's artwork go in the show's folder (not inside "Season 1"); every
+  season is matched at once; an episode's NFO follows it when it's renamed; stream details in episode NFOs have the
+  real width, height and duration; a season TMDB hasn't got no longer stops the others.
+
 ## 0.3.0
 
 - Artwork: click any picture in the Movie Editor to choose another from everything TMDB or Fanart.tv has (the
