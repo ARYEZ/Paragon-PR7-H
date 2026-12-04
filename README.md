@@ -1,8 +1,8 @@
 # Paragon PR7-H
 
 The Paragon family's batch renamer and media manager: it renames the way **Advanced Renamer** does and manages
-movie, TV and music libraries the way **tinyMediaManager** does, in the family look (PR7-Z, PR7-W,
-PR7-L, PR7-F, PR7-E, PR7-M ...). Python and PySide6. It's the original Paragon Publisher (PyRenamer) rebuilt as a
+movie, TV and music libraries the way **tinyMediaManager** does, edits tags the way **Mp3tag** does (it took in
+PR7-L in 0.8.0), in the family look (PR7-Z, PR7-W, PR7-F, PR7-E, PR7-M ...). Python and PySide6. It's the original Paragon Publisher (PyRenamer) rebuilt as a
 family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 **User manual:** [docs/manual/index.html](docs/manual/index.html), every part of PR7-H explained, in the family
@@ -76,9 +76,32 @@ code).
   TO ALL…** chooses which fields go to every file.
 - **Tag → Filename** and **Filename → Tag** with patterns like `%track% - %artist% - %title%` (renames can be undone).
 - **MusicBrainz**: a song's or a whole album's tags and cover, the album's tracks matched to your files.
-- The renamer's **Tags** menu does all of this for the files in its list; **OPEN IN PR7-L** when PR7-L is installed.
+- The renamer's **Tags** menu does all of this for the files in its list; **OPEN IN TAGS** hands them to TAGS.
 
 ![Tag Editor](docs/screenshots/tag_editor.png)
+
+### Tags (0.8.0, formerly PR7-L)
+
+![Tags](docs/screenshots/tags.png)
+
+PR7-L, the family's Mp3tag-style editor, is a section of PR7-H now (PR7-L itself is retired).
+
+- **Every common format**: MP3, FLAC, Ogg Vorbis, Opus, M4A/MP4, WMA, WavPack, Monkey's Audio, Musepack, WAV, AIFF,
+  TTA, DSF. Only the tag is rewritten, never the audio.
+- **Tag panel** and **cover**: `< keep >` where the selected files differ, `< blank >` removes a field, several
+  values separated by `\\`; Ctrl+S saves, Ctrl+R removes tags, Ctrl+C / Ctrl+V copy and paste a tag, Alt+T shows
+  every field. Add, extract, resize or remove covers, or drop an image on one.
+- **MusicBrainz** (Ctrl+I), **Discogs** (your free token, kept in Credential Manager) and the **Cover Art Archive**.
+- **Convert**: Tag - Filename (Alt+1), Filename - Tag (Alt+2), Text file - Tag (Alt+3), Tag - Tag (Alt+5) with
+  Mp3tag's format strings; the Auto-numbering Wizard (Ctrl+K).
+- **Actions** (Alt+6, Quick Alt+7): saved groups of replace, regular expression, case, format, remove, guess,
+  split / merge and cover steps.
+- **Export** (Ctrl+E) with templates, **playlists** (Ctrl+L), the **filter** (F3: `artist HAS beatles AND %year%
+  LESS 1970`), a file cache for big libraries; the folders that were open come back.
+- TAGS' menus and keys work while TAGS is shown, as they did in PR7-L.
+- Explorer's **Tag with PR7-H** on folders and music files opens them here.
+- Coming from PR7-L: the first start brings its settings over (Actions, export templates, options, the open folders,
+  the Discogs token).
 
 ### Files (0.7.0)
 
@@ -99,6 +122,11 @@ code).
 - **Fixes**: titles, genre, plots, prune by length, reset a show's numbering, movie NFOs' stream details and taglines.
 - yt-dlp and FFmpeg aren't included: **YT-DLP** downloads yt-dlp for you; FFmpeg is needed for merging and stream
   details.
+
+### One Undo
+
+**Ctrl+Z** (the UNDO button, Batch > Undo) takes back the last thing done anywhere: a rename batch, a movie or episode
+rename, a tag save in TAGS or MUSIC. After a restart it still undoes the last rename batch.
 
 ## Install
 

@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_submodules
+
 
 root = Path(SPECPATH)
 version = re.search(r'__version__ = "(.+?)"', (root / "pr7h" / "__init__.py").read_text()).group(1)
@@ -33,7 +35,8 @@ a = Analysis(
     pathex=[str(root)],
     datas=[(str(root / "pr7h" / "fonts"), "pr7h/fonts"), (str(root / "pr7h" / "icons"), "pr7h/icons")],
     # QtNetwork's local socket hands files to an open window; mutagen reads music tags, Pillow photos' EXIF.
-    hiddenimports=["PySide6.QtNetwork", "mutagen", "PIL.Image", "PIL.ExifTags"],
+    hiddenimports=["PySide6.QtNetwork", "PIL.Image", "PIL.ExifTags"]
+    + collect_submodules("mutagen"),  # mutagen.File picks the format module at run time (TAGS reads them all)
     excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.Qt3DCore", "PySide6.QtMultimedia"],
 )

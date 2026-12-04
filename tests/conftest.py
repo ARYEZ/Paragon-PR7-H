@@ -113,3 +113,36 @@ def web(monkeypatch):
 def no_ffprobe(monkeypatch):
     from pr7h import nfo
     monkeypatch.setattr(nfo, "probe", lambda video, run=None: None)
+
+
+# ------------------------------------------------------------------------------------------------ TAGS (from PR7-L)
+def open_tags(paths=None, client=None):
+    """A PR7-H window showing TAGS, with `paths` loaded (as PR7-L's MainWindow(paths) did); returns the section.
+    Questions are answered as PR7-L's tests answered its message boxes (unsaved edits: discard; confirm: yes), and
+    errors are kept in page.errors. page.close() closes the whole window (the cache closes with it)."""
+    from PySide6.QtWidgets import QApplication
+    from pr7h import settings
+    from pr7h.main_window import MainWindow
+    settings.set("section", "renamer")      # not TAGS: it would bring back the folders open last time at once
+    w = MainWindow()
+    page = w.tags
+    page.errors = []
+    w.answers.update({"save_tags": False, "confirm": True, "info": None, "error": page.errors.append})
+    if client is not None:
+        page.client = client
+    if paths:
+        page._restored = True
+    w.resize(1300, 800)
+    w.show()
+    w.show_section("tags")
+    if paths:
+        page.load([str(p) for p in paths])
+    QApplication.processEvents()
+
+    def close():
+        w.close()
+        w.deleteLater()
+        QApplication.processEvents()
+        return True
+    page.close = close
+    return page

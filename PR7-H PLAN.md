@@ -18,6 +18,7 @@ Two reference programs, one for each half (the owner's choice):
 | **5** | **0.5.0** | **Music** (done): tag editor panel, tag <-> filename, cover art, MusicBrainz album lookup, music library | `TagManager`, `MusicBrainzAPI`, `TagEditorPanel` / `TagEditorDialog`, `TagFilenameDialog`, `MusicBrainzDialog`, `MusicBrainzAlbumLookup`, `MusicLibraryDialog` |
 | **6** | **0.6.0** | **Harvester** (done): download with yt-dlp, organize a folder of videos into Kodi show folders with NFOs, monitor a folder, subscriptions, yt-dlp updates | `HarvesterDialog`, `NewShowDialog`, `SubscriptionsDialog`; `paragon_harvester.py` wasn't available: PR7-H's `harvester.py` ports `video_organizer_enhanced.py` (repo `ARYEZ/paragon-Harvester`) and adds the download API the window called |
 | **7** | **0.7.0** | **The rest** (done): file library, the Preset Manager, Files Only (the pop-out), the yt-dlp startup check; the custom file browser and the /mnt preload are left out on purpose (Windows' own dialogs do their job) | `FileLibraryDialog`, NFS preload |
+| **8** | **0.8.0** | **PR7-L joins** (done): PR7-L's Mp3tag-style editor as the TAGS section (its menus and keys there), one tag engine for MUSIC and TAGS, one Undo (Ctrl+Z) for renames and tag saves, PR7-L's settings migrated, Explorer's "Tag with PR7-H"; PR7-L retired (a farewell release that offers to uninstall it, PR7-U stops offering it) | the whole of `ARYEZ/paragon-pr7-l` (`pr7l/` -> `pr7h/tagger/`) |
 
 Afterwards: PR7-H joins PR7-U's catalog and every family app's `family.py` (those are other repositories: a change in
 each, with the owner's go-ahead).
@@ -27,4 +28,5 @@ each, with the owner's go-ahead).
 - **API keys** (stage 2-3): the script asks the user for their own TMDB and Fanart.tv keys. Keep that (keys in Windows
   Credential Manager), never ship a key in the program. Done in 0.2.0 (`keys.py`).
 - **Music overlap** (stage 5): PR7-L is the family's Mp3tag. Decided by "carry over everything in the script": the
-  whole tag editor came across, and OPEN IN PR7-L hands the files to PR7-L when it's installed.
+  whole tag editor came across, and OPEN IN PR7-L handed the files to PR7-L. Stage 8 (the owner's choice) took the
+  rest of PR7-L in as the TAGS section and retired PR7-L, so the family has one tag editor.

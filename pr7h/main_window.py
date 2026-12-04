@@ -20,7 +20,8 @@ from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
 
 
-SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC"), ("files", "FILES"), ("harvester", "HARVESTER")]
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC"), ("tags", "TAGS"),
+            ("files", "FILES"), ("harvester", "HARVESTER")]
 
 
 def stylesheet() -> str:
@@ -283,6 +284,11 @@ class MainWindow(QMainWindow):
         self.methods: list[rename.Method] = []
         self.history = rename.History()
         self.last_batch: rename.Batch | None = None
+        # Undo (Ctrl+Z) takes back the newest of everything done this session, rename batch or tag save: undo_order
+        # says which ("batch" / "tags"). Tag saves are kept here (the files' whole tags as they were, in memory: a
+        # mutagen tag can't be kept on disk); batches in the history, which outlives the session.
+        self.undo_order: list[str] = []
+        self.tag_steps: list[list] = []
         self.acts: dict[str, QAction] = {}
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
@@ -290,6 +296,7 @@ class MainWindow(QMainWindow):
         self._preview_timer.timeout.connect(self.refresh)
         self._build()
         self._menus()
+        self._window_keys()
         self.setAcceptDrops(True)
         self.methods_changed()
         if paths:
@@ -334,12 +341,12 @@ class MainWindow(QMainWindow):
         self.add_folder_btn = SmallKey("addfolder", "Add a folder's files (Ctrl+Shift+O)")
         self.remove_btn = SmallKey("remove", "Remove the selected files from the list (Delete)")
         self.clear_btn = SmallKey("clear", "Clear the list")
-        self.undo_btn = SmallKey("undo", "Undo the last batch (Ctrl+Z)")
+        self.undo_btn = SmallKey("undo", "Undo the last batch or tag save (Ctrl+Z)")
         self.add_files_btn.clicked.connect(self.add_files)
         self.add_folder_btn.clicked.connect(self.add_folder)
         self.remove_btn.clicked.connect(self.remove_selected)
         self.clear_btn.clicked.connect(self.clear)
-        self.undo_btn.clicked.connect(self.undo_batch)
+        self.undo_btn.clicked.connect(self.undo)
         for b in (self.add_files_btn, self.add_folder_btn, self.remove_btn, self.clear_btn):
             bar.addWidget(b)
         bar.addSpacing(10)
@@ -459,6 +466,11 @@ class MainWindow(QMainWindow):
         from .music_ui import MusicPage
         self.music = MusicPage(self)
         self.add_section("music", self.music)
+        from .tagger.page import TagsPage
+        from .tagger.settings import migrate_from_pr7l
+        self.pr7l_settings = migrate_from_pr7l()        # once: PR7-L's settings become TAGS' (PR7-L retired in 0.8)
+        self.tags = TagsPage(self)
+        self.add_section("tags", self.tags)
         from .library_ui import FilesPage
         self.files = FilesPage(self)
         self.add_section("files", self.files)
@@ -495,11 +507,21 @@ class MainWindow(QMainWindow):
         settings.set("section", key)
         self.current_section = key
         self.status("")                                   # the last section's message doesn't belong here
+        self._window_keys()
         page = self.sections[key]
         if hasattr(page, "activate"):
             page.activate()
         elif key == "renamer":
             self.refresh()
+
+    def _window_keys(self):
+        """In TAGS its own menus use Ctrl+O, Ctrl+R and Del (as Mp3tag's): the window's actions with those keys rest
+        there, since Qt fires neither of two shortcuts that clash."""
+        from .tagger.page import WINDOW_KEYS_TAKEN
+        in_tags = getattr(self, "current_section", "") == "tags"
+        for k in WINDOW_KEYS_TAKEN:
+            if k in self.acts:
+                self.acts[k].setEnabled(not in_tags)
 
     def _menus(self):
         mb = self.menuBar()
@@ -550,7 +572,7 @@ class MainWindow(QMainWindow):
 
         b = mb.addMenu("&Batch")
         act(b, "start", "Start Batch", self.start_batch, "Ctrl+R")
-        act(b, "undo", "Undo Batch", self.undo_batch, "Ctrl+Z")
+        act(b, "undo", "Undo", self.undo, "Ctrl+Z")
 
         v = mb.addMenu("&View")
         group = QActionGroup(self)
@@ -691,6 +713,18 @@ class MainWindow(QMainWindow):
             return path or None
         if kind == "dialog":
             return args[0].exec() == QDialog.DialogCode.Accepted
+        if kind == "save_tags":
+            return QMessageBox.question(self, "Paragon PR7-H", f"Save the changes to {args[0]} file(s)?",
+                                        QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard,
+                                        QMessageBox.StandardButton.Save) == QMessageBox.StandardButton.Save
+        if kind == "discogs_token":
+            text, ok = QInputDialog.getText(
+                self, "Discogs token",
+                "Searching Discogs needs your personal access token (free):\n"
+                "discogs.com > Settings > Developers > Generate new token.\n\n"
+                "Paste it here. PR7-H keeps it with your other keys (TAGS > File > Options to change it).",
+                QLineEdit.EchoMode.Password)
+            return text.strip() if ok else None
         if kind == "info":
             QMessageBox.information(self, "Paragon PR7-H", args[0])
             return None
@@ -698,6 +732,14 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Paragon PR7-H", args[0])
             return None
         return None
+
+    def open_tags(self, paths: list[str]):
+        """Explorer's "Tag with PR7-H" (PR7-L's entry): the files and folders become TAGS' list."""
+        self.tags._restored = True
+        self.show_section("tags")
+        self.tags.open_paths(paths)
+        if self.isMinimized():
+            self.showNormal()
 
     # ---------------------------------------------------------------- the list
     def open_paths(self, paths: list[str]):
@@ -871,7 +913,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "current_section", "renamer") == "renamer":
             self.count_label.setText(text)
         self.start_btn.setEnabled(changing > 0 and not bad)
-        can_undo = self.history.last_undoable() is not None
+        can_undo = self.history.last_undoable() is not None or bool(self.tag_steps)
         self.undo_btn.setEnabled(can_undo)
         if "undo" in self.acts:
             self.acts["undo"].setEnabled(can_undo)
@@ -893,7 +935,7 @@ class MainWindow(QMainWindow):
         hidden = len(self.items) - len(items)
         note = f"\n\n{hidden} filtered-out item{'s are' if hidden != 1 else ' is'} left as they are." if hidden else ""
         if not self._ask("confirm", f"Rename {len(pairs)} item{'s' if len(pairs) != 1 else ''}?{note}\n\n"
-                                    "Batch > Undo Batch puts them back."):
+                                    "Batch > Undo (Ctrl+Z) puts them back."):
             return None
         by_path = {it.path: it for it in items}
         batch = self._run(lambda progress: rename.run(pairs, progress))
@@ -902,7 +944,10 @@ class MainWindow(QMainWindow):
             if it is not None:
                 it.moved_to(new)
         self.history.add(batch)
+        if batch.renamed:
+            self.undo_order.append("batch")
         self.last_batch = batch
+        self.files_moved(batch.renamed)
         self.refresh()
         self._report(batch, "Renamed")
         return batch
@@ -957,8 +1002,83 @@ class MainWindow(QMainWindow):
             if it is not None:
                 it.moved_to(new)
         self.history.add(batch)
+        if batch.renamed:
+            self.undo_order.append("batch")
         self.last_batch = batch
+        self.files_moved(batch.renamed)
         self.refresh()
+
+    def record_tag_step(self, step: list) -> None:
+        """A tag save (the MUSIC section's or TAGS'): the files' tags as they were, and any renames that came with it
+        (tagger.convert.Rename), so Undo puts it all back."""
+        if step:
+            self.tag_steps.append(list(step))
+            del self.tag_steps[:-rename.History.KEEP]
+            self.undo_order.append("tags")
+            self.refresh()
+
+    def undo(self):
+        """Ctrl+Z: the newest thing done this session; when the session has nothing left, the history's batches
+        (from earlier sessions too)."""
+        while self.undo_order:
+            kind = self.undo_order.pop()
+            if kind == "tags" and self.tag_steps:
+                return self.undo_tags()
+            if kind == "batch" and self.history.last_undoable() is not None:
+                return self.undo_batch()
+        return self.undo_batch()
+
+    def undo_tags(self):
+        from .tagger import convert
+        from .tagger import tags as engine
+        from .tags import options
+        step = self.tag_steps.pop()
+        renames = [r for r in step if isinstance(r, convert.Rename)]
+        snaps = [s for s in step if not isinstance(s, convert.Rename)]
+        errors = convert.undo_renames(renames)
+        self.files_moved([(r.new, r.old) for r in renames])
+        for s in snaps:
+            try:
+                engine.restore(s, options())
+            except Exception as e:  # noqa: BLE001 - every file's own error is listed
+                errors.append(f"{os.path.basename(s.path)}: {e}")
+        self.files_changed([s.path for s in snaps])
+        self.refresh()
+        self.status(f"Put back the tags of {len(snaps)} file(s)" + (f" and {len(renames)} name(s)" if renames else ""))
+        if errors:
+            self._ask("error", "These couldn't be put back:\n\n" + "\n".join(errors[:12]))
+        return step
+
+    def files_changed(self, paths: list[str]) -> None:
+        """Files whose tags changed outside a section (Undo): every section showing them reads them again."""
+        for page in self.sections.values():
+            if page is not self and hasattr(page, "tags_changed"):
+                page.tags_changed(list(paths))
+
+    def files_moved(self, pairs, source=None) -> None:
+        """Files renamed (a batch, its undo, a tag rename): the renamer's list and the sections that list files follow
+        them (but `source`, which already has)."""
+        pairs = [(o, n) for o, n in pairs]
+        if not pairs:
+            return
+        by_path = {os.path.normcase(it.path): it for it in self.items}
+        for old, new in pairs:
+            it = by_path.get(os.path.normcase(old))
+            if it is not None:
+                it.moved_to(new)
+        for page in self.sections.values():
+            if page is not source and hasattr(page, "files_moved"):
+                page.files_moved(pairs)
+
+    def files_moved_elsewhere(self, source, pairs) -> None:
+        self.files_moved(pairs, source)
+        self.refresh()
+
+    def files_changed_elsewhere(self, source, paths) -> None:
+        """A section saved tags: the others showing those files read them again."""
+        for page in self.sections.values():
+            if page is not source and page is not self and hasattr(page, "tags_changed"):
+                page.tags_changed([p for p in paths if p])
 
     def undo_batch(self):
         batch = self.history.last_undoable()
@@ -972,6 +1092,7 @@ class MainWindow(QMainWindow):
             it = by_path.get(os.path.normcase(now))
             if it is not None:
                 it.moved_to(original)
+        self.files_moved(back.renamed)
         self.refresh()
         self._report(back, "Put back")
         return back
@@ -1062,6 +1183,11 @@ class MainWindow(QMainWindow):
                 if key != "renamer" and hasattr(page, "load"):
                     page.load(force=True)
 
+    def closeEvent(self, e):
+        """TAGS offers its unsaved edits and closes its file cache."""
+        self.tags.shutdown()
+        super().closeEvent(e)
+
     def set_finish(self, name: str):
         theme.set_finish(name)
         finish.set(theme.FINISH)                 # every family app follows (finish.py)
@@ -1073,6 +1199,7 @@ class MainWindow(QMainWindow):
             self.acts[f"finish_{theme.FINISH}"].setChecked(True)
         self.header.update()
         self.table.viewport().update()
+        self.tags.restyle()
 
     def check_updates(self):
         from . import update_ui

@@ -93,12 +93,17 @@ JPEG, PNG = _jpeg(), _png()
 MB_RELEASES = {"releases": [{"id": "rel-1", "title": "Night Drive", "score": 100, "date": "2015-06-01",
                              "track-count": 3, "country": "GB",
                              "artist-credit": [{"name": "The Signals", "joinphrase": ""}]}]}
-MB_RELEASE = {"title": "Night Drive", "date": "2015-06-01", "artist-credit": [{"name": "The Signals"}],
+SIGNALS = {"name": "The Signals", "artist": {"id": "art-signals"}}
+MB_RELEASE = {"id": "rel-1", "title": "Night Drive", "date": "2015-06-01", "artist-credit": [SIGNALS],
+              "release-group": {"id": "rg-1"},
               "media": [{"tracks": [
-                  {"number": "1", "title": "Ignition", "length": 200000, "artist-credit": [{"name": "The Signals"}]},
-                  {"number": "2", "title": "Long Road Home", "length": 240000,
-                   "artist-credit": [{"name": "The Signals", "joinphrase": " feat. "}, {"name": "Ana"}]},
-                  {"number": "3", "title": "Lights Out", "length": 180000, "artist-credit": [{"name": "The Signals"}]}]}]}
+                  {"id": "trk-1", "number": "1", "title": "Ignition", "length": 200000, "artist-credit": [SIGNALS],
+                   "recording": {"id": "rec-1"}},
+                  {"id": "trk-2", "number": "2", "title": "Long Road Home", "length": 240000,
+                   "artist-credit": [{**SIGNALS, "joinphrase": " feat. "}, {"name": "Ana", "artist": {"id": "art-ana"}}],
+                   "recording": {"id": "rec-2"}},
+                  {"id": "trk-3", "number": "3", "title": "Lights Out", "length": 180000, "artist-credit": [SIGNALS],
+                   "recording": {"id": "rec-3"}}]}]}
 MB_RECORDINGS = {"recordings": [{"id": "rec-1", "title": "Ignition", "score": 97,
                                  "artist-credit": [{"name": "The Signals"}],
                                  "releases": [{"id": "rel-1", "title": "Night Drive", "date": "2015",

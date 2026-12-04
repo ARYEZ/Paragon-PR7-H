@@ -1,8 +1,9 @@
 # Paragon PR7-H: notes for Claude
 
 **Paragon PR7-H** is the owner's batch renamer and media manager: Python (**PySide6**) that **renames the way Advanced
-Renamer works** and (stages 2-7) **manages media libraries the way tinyMediaManager works**, in the Paragon family look
-(PR7-Z, PR7-W, PR7-L, PR7-F, PR7-E, PR7-R, PR7-P, PR7-M ...). It's the owner's original **Paragon Publisher**
+Renamer works** and (stages 2-7) **manages media libraries the way tinyMediaManager works**, and (stage 8, PR7-L taken in, PR7-L retired) **edits
+tags the way Mp3tag works**, in the Paragon family look
+(PR7-Z, PR7-W, PR7-F, PR7-E, PR7-R, PR7-P, PR7-M ...). It's the owner's original **Paragon Publisher**
 (`paragon_publisher.py`, "PyRenamer – Paragon Edition", CustomTkinter, ~21,700 lines; the owner uploads it when
 needed, it isn't in this repo) rebuilt as a family app. **Read `PR7-H PLAN.md`**: the stages agreed with the owner, a
 release each. The skeleton (theme, settings, finish, updates, update_ui, family, widgets, installer, CI) is PR7-M's.
@@ -33,7 +34,7 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   tests replace with `tests/tmdb_fake.FakeWeb`; failures raise `ScrapeError` with a sentence to show), `nfo.py` (Kodi
   NFOs written line for line as the original's NFOGenerator, tolerant parsing, `find_*`, `probe` = ffprobe,
   `fix_movie_nfos`), `media.py` (`parse_movie` / `parse_episode`, cache in <data>\cache, `scan_movies` /
-  `load_movies`, `movie_rename_pairs` (run with `rename.run` + `window.history`, so Undo Batch covers media renames),
+  `load_movies`, `movie_rename_pairs` (run with `rename.run` + `window.history`, so Undo covers media renames),
   `save_movie`, `pyrenamer_config`), `keys.py` (the user's keys: Credential Manager on Windows, settings elsewhere;
   `keys.STORE`).
 - Artwork: `art.py` (no Qt: `choices(media_type, id, kind, source, tmdb, fanart, tvdb_id, season)`, `best`
@@ -44,13 +45,29 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `season_poster_name` in the show's folder), `save_episode` ("<video>.nfo", "<video>-thumb.jpg"),
   `episode_rename_pairs`, `scrape_episodes` (rename first, NFOs under the new names), `capture_frame`),
   `tv_ui.py` (`TVPage` tree, `TVEditor`).
-- Music: `tags.py` (no Qt, mutagen easy keys; `FIELDS`, `read_tags` / `write_tags` (returns fields the format can't
-  hold), MP3 comment registered as COMM and mood as TXXX:MOOD so they survive ID3v2.3, covers by kind
-  (`read_cover` / `write_cover(None = remove)`), `tags_to_name` / `name_to_tags` / `rename_pairs`), `musicbrainz.py`
-  (through `scrapers.fetch`, one request a second for real; `auto_match` = the original's scoring), `music.py`
-  (library scan, cache "music"), `music_ui.py` (`TagEditor` (apply-all writes only `dirty` fields),
-  `TagFilenameDialog`, `MusicBrainzDialog`, `AlbumLookup`, `MusicPage`). The window's `tag_editor` / `album_lookup` /
-  `tag_filename` (Tags menu on `renamer_audio()`), `record_batch` for every media rename.
+- Music: `tags.py` (no Qt; since 0.8 an adapter on the one engine `tagger/tags.py`: easy names <-> the engine's
+  (`ENGINE_NAME`, `ALSO_READ`, `MULTI_VALUED`); `FIELDS` incl. Picard's `musicbrainz_*` ids, `read_tags` /
+  `write_tags(path, values, snaps)` (returns fields the format can't hold), `remove_all_tags`, `read_cover` /
+  `write_cover(None = remove; replaces only the front cover)`; options (ID3v2.3 + v1 by default) from TAGS'
+  settings; `tags_to_name` / `name_to_tags` / `rename_pairs`), `musicbrainz.py` (through `scrapers.fetch`, one
+  request a second for real; `auto_match` = the original's scoring; `release_tracks` gives each track its `ids`),
+  `music.py` (library scan, cache "music"), `music_ui.py` (`TagEditor` (apply-all writes only `dirty` fields),
+  `TagFilenameDialog`, `MusicBrainzDialog`, `AlbumLookup`, `MusicPage`; OPEN IN TAGS = `window.open_tags`). The
+  window's `tag_editor` / `album_lookup` / `tag_filename` (Tags menu on `renamer_audio()`), `record_batch` for every
+  media rename, `record_tag_step(snaps)` for every tag write.
+- TAGS (stage 8, PR7-L moved in whole): `pr7h/tagger/` = PR7-L's `pr7l/` (tags engine (mutagen, every format, ID3
+  v2.3 + v1, Snapshots), musicbrainz, discogs, script (Mp3tag format strings), convert, actions, export, filter,
+  cache (<data>\cache\tags.sqlite), dialogs ...); its MainWindow is `page.TagsPage(window)` with an embedded menu
+  bar. `tagger/settings.py` keeps its keys in the group "tagger/" of PR7-H's settings; `migrate_from_pr7l` (once)
+  copies HKCU\Software\Paragon\PR7-L, the Discogs token into `keys` ("discogs"). Its menu actions are
+  `WidgetWithChildrenShortcut`; the window's actions with the same keys (`page.WINDOW_KEYS_TAKEN`) are disabled while
+  TAGS shows (`_window_keys`). Section hooks the window calls: `activate`, `open_paths`, `tags_changed`,
+  `files_moved`, `shutdown`, `restyle`. TAGS' questions go through `window._ask` ("save_tags", "discogs_token" ...);
+  tests use `conftest.open_tags(paths)`.
+- One Undo: `window.undo()` (Ctrl+Z, UNDO, Batch > Undo) takes the newest of `undo_order` ("batch" = a
+  `history` batch, "tags" = `tag_steps`: engine Snapshots or `tagger.convert.Rename` records); with nothing this
+  session, the last undoable history batch. After a change, `files_changed` / `files_moved` tell the other sections
+  (`*_elsewhere(source, ...)` skips the one that did it).
 - Harvester: `harvester.py` (no Qt; ported from ARYEZ/paragon-Harvester's `video_organizer_enhanced.py`: `parse_name`,
   `process_file` / `run_harvest` (counters in <data>\harvester\summaries.json, 24 a season), `run_monitor` (polling),
   `episode_nfo` (keeps the YouTube id), `extended_name`; yt-dlp through module-level `RUN` / `POPEN` / `ytdlp()`,
@@ -66,9 +83,10 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):
   the renamer is page "renamer". Dialogs go through `_ask("dialog", dlg)` (also `_ask("choose", title, label, items)`, `_ask("json_file", title)`) (tests drive them in `window.answers`).
-- `pr7h/app.py`: one window per user (QLocalSocket hand-off with a list of paths; Explorer starts one process per
-  selected file, so a launch that can't `listen` hands over too), `--register` / `--unregister` (shell.py: "Rename
-  with PR7-H" for `*`, `Directory`, `Directory\Background`, HKCU), `--selftest FOLDER OUT.json` (rename + undo
+- `pr7h/app.py`: one window per user (QLocalSocket hand-off of `{"paths", "section"}`; Explorer starts one process
+  per selected file, so a launch that can't `listen` hands over too; `--tags` = section "tags" = `window.open_tags`),
+  `--register` / `--unregister` (shell.py: "Rename with PR7-H" for `*`, `Directory`, `Directory\Background`; "Tag
+  with PR7-H" (`--tags`) for `Directory` and every engine audio extension under SystemFileAssociations; HKCU), `--selftest FOLDER OUT.json` (rename + undo
   offscreen; CI runs the installed exe).
 - `tools/sample_files.py`: real test files: `mp3` (silent MPEG frames by hand + EasyID3 tags), `jpeg` (EXIF with
   DateTimeOriginal). Tests rename real files in temp folders.
@@ -90,7 +108,8 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
 
 ## Rules
 
-- Behaviour questions: renaming does what Advanced Renamer does; media management what tinyMediaManager does; where
+- Behaviour questions: renaming does what Advanced Renamer does; media management what tinyMediaManager does; TAGS
+  what Mp3tag does (and PR7-L did); where
   the original Paragon Publisher did something its own way the owner relies on (Swap on selected files, Title Case
   keeping "it's"), keep it.
 - Tests: `python -m pytest` (offscreen). Never the real settings (conftest), data folder (PR7H_DATA), home folder

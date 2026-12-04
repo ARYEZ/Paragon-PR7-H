@@ -132,7 +132,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <header class="top">
   <div class="bar">
     <img src="img/mark.png" alt="">
-    <div class="brand">PR7-H<small>USER MANUAL · VERSION 0.7</small></div>
+    <div class="brand">PR7-H<small>USER MANUAL · VERSION 0.8</small></div>
     <div class="spacer"></div>
     <div class="finish" role="group" aria-label="Finish">
       <button type="button" data-set="dark" aria-pressed="true">OBSIDIAN</button>
@@ -158,6 +158,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
     <li><a href="#artwork">Artwork</a></li>
     <li><a href="#tv">TV shows</a></li>
     <li><a href="#music">Music</a></li>
+    <li><a href="#tags">Tags</a></li>
     <li><a href="#library">Files</a></li>
     <li><a href="#harvester">Harvester</a></li>
     <li><a href="#keys">Shortcuts &amp; menus</a></li>
@@ -168,7 +169,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 
 <main>
 <h1>Paragon <span>PR7-H</span></h1>
-<p class="lede">PR7-H is a batch renamer and media manager. It renames files the way Advanced Renamer does. It also manages movie, TV and music libraries the way tinyMediaManager does, and it downloads and organizes videos with the Harvester. It is the original Paragon Publisher, rebuilt as a Paragon family app. This manual covers every part of it.</p>
+<p class="lede">PR7-H is a batch renamer and media manager. It renames files the way Advanced Renamer does. It manages movie, TV and music libraries the way tinyMediaManager does, and it edits tags the way Mp3tag does (the TAGS section, which was PR7-L). It also downloads and organizes videos with the Harvester. It is the original Paragon Publisher, rebuilt as a Paragon family app. This manual covers every part of it.</p>
 
 <!-- 1 -->
 <section class="chapter" id="start">
@@ -177,9 +178,14 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <h3>Installing</h3>
 <p>Run <code>PR7-H-Setup.exe</code> (Windows 10 or 11, 64-bit). It installs for your Windows user only, so it needs no administrator rights. The wizard offers one choice:</p>
 <ul>
-  <li><span class="chk">ADD "RENAME WITH PR7-H" TO EXPLORER</span>. This adds <b>Rename with PR7-H</b> to Explorer's right-click menu for files, folders and a folder's background. Select files in Explorer, right-click, and they open in PR7-H's renamer list.</li>
+  <li><span class="chk">ADD "RENAME WITH PR7-H" AND "TAG WITH PR7-H" TO EXPLORER</span>. This adds two entries to Explorer's right-click menu:
+    <ul>
+      <li><b>Rename with PR7-H</b> on files, folders and a folder's background. The selected files open in the renamer list.</li>
+      <li><b>Tag with PR7-H</b> on folders and music files. They open in the <a href="#tags">TAGS</a> section.</li>
+    </ul></li>
 </ul>
 <p>If you have <b>PR7-U</b> (the family installer), PR7-H is in its catalog as well. PR7-U can install it, update it and keep it in step with the other Paragon apps.</p>
+<div class="note"><b>Coming from PR7-L</b>PR7-L, the family's tag editor, is now PR7-H's TAGS section, and PR7-L itself is retired. The first time PR7-H 0.8 starts, it brings over PR7-L's settings: your saved Actions, export templates, filter history, ID3 and cover options, columns, the folders that were open, and the Discogs token. PR7-L's last update says the same and offers to uninstall itself. PR7-U no longer offers PR7-L.</div>
 <h3>Opening files</h3>
 <p>PR7-H keeps <b>one window</b>. Explorer starts a separate launch for every selected file, so PR7-H passes each later launch's files to the window that's already open. You get one list, not twenty windows.</p>
 <h3>Updates</h3>
@@ -198,7 +204,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <!-- 2 -->
 <section class="chapter" id="window">
 <h2>02 · The window</h2>
-<div class="title">Six sections, one window</div>
+<div class="title">Seven sections, one window</div>
 <p>The buttons along the top switch between PR7-H's <b>sections</b>. PR7-H remembers which section you were in and opens there next time.</p>
 <div class="table-wrap"><table>
 <tr><th>Section</th><th>What it's for</th></tr>
@@ -206,6 +212,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <tr><td><b>MOVIES</b></td><td>Your movie library: scrape from TMDB, write Kodi NFOs, download artwork, rename to "Title (Year)".</td></tr>
 <tr><td><b>TV SHOWS</b></td><td>Shows, seasons and episodes: scrape, NFOs, posters and thumbs, rename to "Show - S01E02 - Title".</td></tr>
 <tr><td><b>MUSIC</b></td><td>Artists and albums: the Tag Editor, MusicBrainz lookups, renaming from tags.</td></tr>
+<tr><td><b>TAGS</b></td><td>The Mp3tag-style tag editor (formerly PR7-L): a grid of every file in a folder, the tag panel, actions, converters, MusicBrainz and Discogs, export.</td></tr>
 <tr><td><b>FILES</b></td><td>The file library: browse a folder by type, tick files, send them to the renamer.</td></tr>
 <tr><td><b>HARVESTER</b></td><td>Download videos with yt-dlp and organize them into Kodi TV show folders.</td></tr>
 </table></div>
@@ -353,8 +360,14 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="title">Start batch, undo, log</div>
 <h3>START BATCH</h3>
 <p><span class="btn go">START BATCH</span> or <kbd>Ctrl</kbd>+<kbd>R</kbd> renames every shown file whose name changes. PR7-H never overwrites a file. If a single file can't be renamed (it's open in another program, say), that file is put back as it was and listed afterwards. The rest of the batch still goes through.</p>
-<h3>UNDO BATCH</h3>
-<p><span class="btn">UNDO</span>, <span class="menu">Batch › Undo Batch</span> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> renames the last batch back. PR7-H keeps the <b>last 50 batches</b>, even after a restart, so you can undo one after another. Media renames count as batches too (movies to "Title (Year)", TV episodes, Tag → Filename), so Undo covers them as well.</p>
+<h3>UNDO: one for the whole window</h3>
+<p><span class="btn">UNDO</span>, <span class="menu">Batch › Undo</span> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back <b>the last thing you did, wherever you did it</b>:</p>
+<ul>
+  <li>a rename batch in the renamer;</li>
+  <li>a media rename: movies to "Title (Year)", TV episodes, Tag → Filename;</li>
+  <li>a tag save in TAGS or MUSIC, including actions, converters, MusicBrainz and Discogs writes and cover changes. The whole tag comes back, as it was.</li>
+</ul>
+<p>Press it again to go further back. Rename batches are kept on disk: PR7-H keeps the <b>last 50</b>, so after a restart <kbd>Ctrl</kbd>+<kbd>Z</kbd> still renames the last batch back. Tag saves can be undone until you close PR7-H.</p>
 <h3>Export Log</h3>
 <p><span class="menu">File › Export Log…</span> saves the last batch's old and new names as <b>TXT</b>, <b>CSV</b> (for Excel) or <b>JSON</b>.</p>
 </section>
@@ -495,13 +508,69 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
   <li><span class="btn">ALBUM LOOKUP</span>: find the album, and <span class="btn">AUTO-MATCH</span> pairs its tracks with your files (by track number and the words of the title, in the tags and in the file names). Check the pairs, then <span class="btn">APPLY TAGS</span>. This writes every track's tags and the cover, and with <span class="chk">INCLUDE COVER ART</span> it also saves <code>cover.jpg</code> in the folder.</li>
 </ul>
 <p>MusicBrainz asks for at most one request a second, so a big album takes a few seconds. That's expected.</p>
-<h3>PR7-L</h3>
-<p>If the family's audio app PR7-L is installed, <span class="btn">OPEN IN PR7-L</span> hands it the album's files.</p>
+<h3>How tags are written</h3>
+<p>MUSIC and TAGS share one tag engine. MP3s get <b>ID3v2.3 and ID3v1</b>, as Mp3tag writes them, so every player and car stereo reads them (choose v2.4 in TAGS' <span class="menu">File › Options…</span>). ALBUM LOOKUP also writes MusicBrainz's ids (album, release group, artists, track, recording) in MusicBrainz Picard's names, so Picard, Kodi and Plex recognise the album. A new cover replaces only the front cover; a back cover or booklet scan stays.</p>
+<h3>OPEN IN TAGS</h3>
+<p><span class="btn">OPEN IN TAGS</span> (in the music library and the Tag Editor) opens the files in the <a href="#tags">TAGS</a> section, for everything the Tag Editor doesn't do: actions, converters, Discogs, export, playlists.</p>
 </section>
 
 <!-- 13 -->
+<section class="chapter" id="tags">
+<h2>13 · Tags</h2>
+<div class="title">The Mp3tag-style editor (formerly PR7-L)</div>
+<figure><img src="img/tags.webp" alt="The TAGS section: its own menus and toolbar, the tag panel and cover on the left, the grid of files with their tags on the right" loading="lazy"><figcaption>TAGS: two tracks selected. The panel shows &lt; keep &gt; where they differ.</figcaption></figure>
+<p>TAGS is PR7-L, the family's tag editor, inside PR7-H. It works the way Mp3tag works: open a folder, select files in the grid, edit their tags in the panel on the left, save. It reads and writes MP3, FLAC, Ogg Vorbis, Opus, M4A/MP4, WMA, WavPack, Monkey's Audio, Musepack, WAV, AIFF, TTA and DSF. Only the tag is rewritten, never the audio.</p>
+<h3>Its menus and keys</h3>
+<p>TAGS has its own menu bar and toolbar under the section buttons: File, Edit, View, Convert, Actions, Tag Sources, Extras. Their keys work while TAGS is shown. Three keys mean something else here than in the renamer: <kbd>Ctrl</kbd>+<kbd>O</kbd> opens TAGS' Options (not Add Files), <kbd>Ctrl</kbd>+<kbd>R</kbd> removes tags (not Start Batch) and <kbd>Delete</kbd> takes files off TAGS' list. <kbd>Ctrl</kbd>+<kbd>Z</kbd> is the window's one <a href="#batch">Undo</a>.</p>
+<h3>Opening files</h3>
+<ul>
+  <li><span class="menu">File › Change Directory…</span> (<kbd>Ctrl</kbd>+<kbd>D</kbd>) shows a folder (with its subfolders); <span class="menu">Add Directory…</span> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) adds another. Or drop folders and files on the grid.</li>
+  <li>Explorer's <b>Tag with PR7-H</b>, or <span class="btn">OPEN IN TAGS</span> in MUSIC.</li>
+  <li>A file cache makes big libraries fast: a folder is read once, and afterwards only new or changed files are read. <kbd>F5</kbd> reads everything again.</li>
+  <li>The folders that were open come back the next time you open TAGS.</li>
+</ul>
+<h3>The tag panel and the cover</h3>
+<ul>
+  <li>With several files selected, a field shows <b>&lt; keep &gt;</b> where they differ. Leave it and each file keeps its own value. Choose <b>&lt; blank &gt;</b> or empty the field to remove it.</li>
+  <li>Several values in one field are separated by <code>\\</code> (two backslashes), e.g. <code>Rock\\Electronic</code>.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves. Edits not yet saved are named under the grid, and PR7-H asks about them before you close.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> copy one file's tag and paste it onto others. <span class="menu">View › Extended Tags…</span> (<kbd>Alt</kbd>+<kbd>T</kbd>) shows and edits every field, not only the panel's. <kbd>F6</kbd> hides the panel.</li>
+  <li><b>Covers</b> (<span class="menu">Extras</span>): add, extract, resize or remove one, or drop an image on the cover. Options can shrink covers you add to a size.</li>
+</ul>
+<h3>Tag sources</h3>
+<ul>
+  <li><b>MusicBrainz</b> (<kbd>Ctrl</kbd>+<kbd>I</kbd>): search by artist and album, or paste a release link. Pick the release and line its tracks up with your files (matching lengths light up). OK writes the tags in Picard's field names, plus the front cover from the Cover Art Archive (500, 1200 or original size) and, if you like, <code>folder.jpg</code>.</li>
+  <li><b>Discogs</b>: the same steps, with genre and style, label, catalog number, discs and the primary image. Searching needs your free Discogs token (discogs.com › Settings › Developers). PR7-H asks for it once and keeps it in Windows Credential Manager with the other keys. A pasted release link works without one.</li>
+  <li><b>Cover Art Archive (cover only)</b>: fetches just the cover.</li>
+</ul>
+<h3>Convert</h3>
+<p>Each converter shows a preview before OK. Renames can be undone too.</p>
+<div class="table-wrap"><table>
+<tr><th>Converter</th><th>Keys</th><th>Example</th></tr>
+<tr><td>Tag - Filename</td><td><kbd>Alt</kbd>+<kbd>1</kbd></td><td><code>$num(%track%,2) - %title%</code> renames to "01 - Ignition.mp3"</td></tr>
+<tr><td>Filename - Tag</td><td><kbd>Alt</kbd>+<kbd>2</kbd></td><td><code>%artist% - %title%</code> reads both out of the name</td></tr>
+<tr><td>Text file - Tag</td><td><kbd>Alt</kbd>+<kbd>3</kbd></td><td>one line per file from a text file (a track list)</td></tr>
+<tr><td>Tag - Tag</td><td><kbd>Alt</kbd>+<kbd>5</kbd></td><td>set a field from others, e.g. ALBUMARTIST from <code>%artist%</code></td></tr>
+<tr><td>Auto-numbering Wizard</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>track numbers in list order, per folder if you like</td></tr>
+</table></div>
+<p>Format strings are Mp3tag's: fields as <code>%title%</code>, and functions such as <code>$num(x,2)</code>, <code>$caps(x)</code>, <code>$left(x,n)</code>, <code>$replace(x,a,b)</code>, <code>$regexp(x,expr,repl)</code>, <code>$if(…)</code>, <code>$len(x)</code>, <code>$validate(x,_)</code>.</p>
+<h3>Actions</h3>
+<p><span class="menu">Actions › Actions…</span> (<kbd>Alt</kbd>+<kbd>6</kbd>) keeps <b>groups of steps</b> you can run again and again: replace, replace with a regular expression, case conversion, format value, remove fields (or all but some), guess values, split and merge, import and export a cover. A step on <code>_FILENAME</code> renames the file. Tick the groups to run; they run on the selected files in list order, and one <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the lot. <span class="menu">Actions (Quick)…</span> (<kbd>Alt</kbd>+<kbd>7</kbd>) runs a single step once, and remembers its form.</p>
+<h3>Filter</h3>
+<p><span class="menu">View › Filter</span> (<kbd>F3</kbd>) shows only the files that match. Everything else (saving, actions, export) then works on the files shown.</p>
+<ul>
+  <li>Plain words: <code>beatles abbey</code> (each word in some field or the name).</li>
+  <li>Fields and operators, in capitals as in Mp3tag: <code>artist HAS beatles AND %year% LESS 1970</code>, <code>title IS "Come Together"</code>, <code>genre MATCHES ^(rock|pop)$</code>, <code>comment PRESENT</code>, <code>album MISSING</code>, <code>%_covers% MISSING</code>, with AND, OR, NOT and brackets.</li>
+</ul>
+<h3>Export and playlists</h3>
+<p><span class="menu">File › Export…</span> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) writes the selected files' tags through a template: CSV for Excel, a text list, an album list, an HTML table, or your own. <span class="menu">Create Playlist…</span> (<kbd>Ctrl</kbd>+<kbd>L</kbd>) writes an M3U or M3U8 with relative paths and <code>#EXTINF</code> lines.</p>
+<h3>Options</h3>
+<p><span class="menu">File › Options…</span> (<kbd>Ctrl</kbd>+<kbd>O</kbd>): ID3v2.3 (UTF-16, the default) or v2.4, whether to write ID3v1, keeping files' modification times, including subfolders, the file cache, the size added covers are shrunk to, and the Discogs token. The finish is the window's: <span class="menu">View › OBSIDIAN / AURORA</span> on the main menu.</p>
+</section>
+
+<!-- 14 -->
 <section class="chapter" id="library">
-<h2>13 · Files</h2>
+<h2>14 · Files</h2>
 <div class="title">The file library</div>
 <figure><img src="img/files.webp" alt="The Files section: a folder's files with type filters and tick boxes" loading="lazy"><figcaption>FILES: choose what goes to the renamer.</figcaption></figure>
 <p>The original Paragon Publisher's File Library. Use it to pick exactly which files to rename from a big folder.</p>
@@ -514,9 +583,9 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <p>The footer counts "shown of all files · selected". <span class="btn">REFRESH</span> reads the folder again; <span class="btn">OPEN FOLDER</span> opens it in Explorer. Hidden files (names starting with a dot) are left out.</p>
 </section>
 
-<!-- 14 -->
+<!-- 15 -->
 <section class="chapter" id="harvester">
-<h2>14 · Harvester</h2>
+<h2>15 · Harvester</h2>
 <div class="title">Download and organize videos</div>
 <figure><img src="img/harvester.webp" alt="The Harvester: source and destination folders, show options, download options, the fix buttons and the log" loading="lazy"><figcaption>HARVESTER: folders and show options on the left, downloads on the right, the log underneath.</figcaption></figure>
 <p>The Harvester does two jobs. It <b>downloads</b> videos with yt-dlp, and it <b>organizes</b> videos into Kodi TV show folders, with numbered episodes, NFOs and plots taken from YouTube. You can use either job alone or both together.</p>
@@ -571,9 +640,9 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 </table></div>
 </section>
 
-<!-- 15 -->
+<!-- 16 -->
 <section class="chapter" id="keys">
-<h2>15 · Reference</h2>
+<h2>16 · Reference</h2>
 <div class="title">Shortcuts &amp; menus</div>
 <div class="table-wrap"><table>
 <tr><th>Keys</th><th>Action</th><th>Menu</th></tr>
@@ -584,7 +653,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <tr><td><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>↓</kbd></td><td>Move the selected method up / down</td><td>Methods</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Tag Editor on the list's audio files</td><td>Tags</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Start batch</td><td>Batch</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo batch</td><td>Batch</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo the last batch or tag save (every section)</td><td>Batch</td></tr>
 <tr><td><kbd>F11</kbd></td><td>Files only</td><td>View</td></tr>
 <tr><td><kbd>Alt</kbd>+<kbd>F4</kbd></td><td>Exit</td><td>File</td></tr>
 </table></div>
@@ -593,39 +662,60 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
   <div class="card"><h4>METHODS</h4><p>Add Method ›, Move Up, Move Down, Remove Method, Remove All Methods</p></div>
   <div class="card"><h4>PRESETS</h4><p>Your presets, Save Preset…, Load Preset File…, Import PyRenamer Presets, Manage Presets…, Open Presets Folder</p></div>
   <div class="card"><h4>TAGS</h4><p>Tag Editor…, MusicBrainz Album Lookup…, Tag → Filename…, Filename → Tag…</p></div>
-  <div class="card"><h4>BATCH</h4><p>Start Batch, Undo Batch</p></div>
+  <div class="card"><h4>BATCH</h4><p>Start Batch, Undo</p></div>
   <div class="card"><h4>VIEW · HELP</h4><p>OBSIDIAN, AURORA, Files Only · Check for Updates…, About</p></div>
 </div>
+<h3>In TAGS</h3>
+<p>While TAGS is shown, its own menus add these keys; <kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Ctrl</kbd>+<kbd>R</kbd> and <kbd>Delete</kbd> are TAGS' there.</p>
+<div class="table-wrap"><table>
+<tr><th>Keys</th><th>Action</th><th>Menu</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Change directory / add directory</td><td>File</td></tr>
+<tr><td><kbd>F5</kbd></td><td>Read every file again</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save tag</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Remove tag</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Export / create playlist</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Options</td><td>File</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Select all, copy tag, paste tag</td><td>Edit</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Remove from TAGS' list</td><td>Edit</td></tr>
+<tr><td><kbd>F6</kbd> / <kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>F3</kbd></td><td>Tag panel / extended tags / filter</td><td>View</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>5</kbd></td><td>Tag - Filename, Filename - Tag, Text file - Tag, Tag - Tag</td><td>Convert</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Auto-numbering Wizard</td><td>Convert</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>6</kbd> / <kbd>Alt</kbd>+<kbd>7</kbd></td><td>Actions / Actions (Quick)</td><td>Actions</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>I</kbd></td><td>MusicBrainz</td><td>Tag Sources</td></tr>
+</table></div>
 </section>
 
-<!-- 16 -->
+<!-- 17 -->
 <section class="chapter" id="data">
-<h2>16 · Reference</h2>
+<h2>17 · Reference</h2>
 <div class="title">Where things are kept</div>
 <div class="table-wrap"><table>
 <tr><th>What</th><th>Where</th></tr>
 <tr><td>Undo history (50 batches)</td><td><code>%APPDATA%\Paragon\PR7-H\history.json</code></td></tr>
 <tr><td>Presets</td><td><code>%APPDATA%\Paragon\PR7-H\presets\</code></td></tr>
-<tr><td>Library caches (movies, TV, music)</td><td><code>%APPDATA%\Paragon\PR7-H\cache\</code></td></tr>
+<tr><td>Library caches (movies, TV, music, TAGS' <code>tags.sqlite</code>)</td><td><code>%APPDATA%\Paragon\PR7-H\cache\</code></td></tr>
 <tr><td>Harvester show counters</td><td><code>%APPDATA%\Paragon\PR7-H\harvester\summaries.json</code></td></tr>
 <tr><td>yt-dlp (when PR7-H fetched it)</td><td><code>%APPDATA%\Paragon\PR7-H\</code></td></tr>
 <tr><td>Download archive</td><td><code>&lt;source folder&gt;\.paragon_archive.txt</code></td></tr>
-<tr><td>TMDB / Fanart.tv keys</td><td>Windows Credential Manager</td></tr>
+<tr><td>TMDB / Fanart.tv keys, Discogs token</td><td>Windows Credential Manager</td></tr>
+<tr><td>TAGS' Actions, export templates, options, open folders</td><td>PR7-H's settings (<code>HKCU\Software\Paragon\PR7-H</code>, under <code>tagger</code>)</td></tr>
 <tr><td>OBSIDIAN / AURORA</td><td>Shared by every Paragon app (<code>HKCU\Software\Paragon\Family</code>)</td></tr>
 </table></div>
 <p>Uninstalling (Windows Settings › Apps) removes the program and the Explorer menu, and leaves your data folder alone.</p>
 </section>
 
-<!-- 17 -->
+<!-- 18 -->
 <section class="chapter" id="faq">
-<h2>17 · Help</h2>
+<h2>18 · Help</h2>
 <div class="title">Troubleshooting</div>
 <h3>START BATCH does nothing</h3>
 <p>Some new name has a <span class="bad">problem</span>. Sort by the PROBLEM column to bring them to the top, then fix them (often a Remove method with "Illegal characters" is enough). Also check the filter: only files that are shown are renamed.</p>
 <h3>A file wasn't renamed</h3>
 <p>It was probably open in another program, or read-only. PR7-H put it back as it was and listed it. Close the program and run the batch again: the files already renamed won't change twice.</p>
 <h3>I renamed the wrong thing</h3>
-<p><kbd>Ctrl</kbd>+<kbd>Z</kbd>. Undo works for the last 50 batches, after a restart too, including movie, episode and tag renames.</p>
+<p><kbd>Ctrl</kbd>+<kbd>Z</kbd>, in any section. It takes back the last batch or tag save; press it again to go further. Rename batches can be undone after a restart too (the last 50), including movie, episode and tag renames.</p>
+<h3>My PR7-L actions and templates</h3>
+<p>They came over the first time PR7-H 0.8 started; find them in TAGS' <span class="menu">Actions › Actions…</span> and <span class="menu">File › Export…</span>. If PR7-L was never run on this PC, there was nothing to bring.</p>
 <h3>Scraping says the key is missing or wrong</h3>
 <p>Open <span class="menu">File › Media Settings…</span>, tick <span class="chk">SHOW THE KEYS</span> and check the TMDB key (use the "API Key", not the long "Read Access Token").</p>
 <h3>No stream details, no CAPTURE FRAME</h3>
@@ -633,7 +723,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <h3>Harvester downloads fail</h3>
 <p>Press <span class="btn">YT-DLP</span> to update yt-dlp first. For age-restricted or members-only videos, set COOKIES to the browser you're signed in with.</p>
 <h3>The Explorer menu is missing</h3>
-<p>Run the installer again and tick the Explorer option. On Windows 11 the entry is under "Show more options".</p>
+<p>Run the installer again and tick the Explorer option. On Windows 11 the entries are under "Show more options". "Tag with PR7-H" appears on folders and music files only.</p>
 </section>
 
 <footer>Paragon PR7-H · a Paragon family app</footer>

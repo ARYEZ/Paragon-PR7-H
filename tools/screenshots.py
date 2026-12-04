@@ -185,6 +185,19 @@ settle(.5)
 shot(te, "tag_editor")
 te.close()
 
+# TAGS (PR7-L's Mp3tag-style editor, 0.8.0): the album in the grid, two tracks selected, the panel showing < keep >
+for f in (mlib / "The Signals" / "Night Drive").glob("*.mp3"):
+    _tags.write_cover(str(f), (mlib / "The Signals" / "Night Drive" / "cover.jpg").read_bytes())
+w.tags._restored = True
+w.show_section("tags")
+w.tags.load([str(mlib / "The Signals" / "Night Drive")])
+from PySide6.QtCore import QItemSelectionModel  # noqa: E402
+for r in (1, 2):
+    w.tags.view.selectionModel().select(w.tags.model.index(r, 0),
+                                        QItemSelectionModel.Select | QItemSelectionModel.Rows)
+settle(.8)
+shot(w, "tags")
+
 fl = work / "Holiday"
 (fl / "Clips").mkdir(parents=True)
 for n, size in (("beach day.mp4", 48_000_000), ("sunset.jpg", 2_400_000), ("harbour.jpg", 3_100_000),

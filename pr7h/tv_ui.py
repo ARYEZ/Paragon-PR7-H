@@ -50,7 +50,7 @@ class TVPage(QWidget):
                                      "(and the name “Show - S01E02 - Title” when RENAME is ticked)")
         self.episodes_btn.clicked.connect(self.scrape_episodes)
         self.rename_box = QCheckBox("RENAME")
-        self.rename_box.setToolTip("SCRAPE EPISODES also renames the episodes (Undo Batch takes it back)")
+        self.rename_box.setToolTip("SCRAPE EPISODES also renames the episodes (Undo (Ctrl+Z) takes it back)")
         self.rename_box.setChecked(settings.get_bool("tv_rename", False))
         self.rename_box.toggled.connect(lambda on: settings.set("tv_rename", on))
         self.rename_btn = QPushButton("RENAME EPISODES")
@@ -409,7 +409,7 @@ class TVPage(QWidget):
         if batch.errors:
             self.window._ask("error", "Some couldn't be renamed:\n" + "\n".join(f"{os.path.basename(o)}: {e}"
                                                                               for o, e in batch.errors[:8]))
-        self.window.status(f"Renamed {len(batch.renamed)}: Undo Batch (Ctrl+Z) takes it back.")
+        self.window.status(f"Renamed {len(batch.renamed)}: Undo (Ctrl+Z) takes it back.")
 
     def missing_art(self):
         sel = [s for s in self.selected_shows() if s.get("tmdb_id")]
@@ -545,7 +545,7 @@ class TVEditor(QDialog):
         self.write_eps = QCheckBox("EPISODE NFOS AND THUMBS")
         self.write_eps.setChecked(True)
         self.rename = QCheckBox("RENAME EPISODES")
-        self.rename.setToolTip("“Show - S01E02 - Title”, with their NFOs, thumbs and subtitles. Undo Batch takes it "
+        self.rename.setToolTip("“Show - S01E02 - Title”, with their NFOs, thumbs and subtitles. Undo (Ctrl+Z) takes it "
                                "back.")
         self.rename.setChecked(settings.get_bool("tv_rename", False))
         for w in (self.write_nfo, self.write_eps, self.rename):

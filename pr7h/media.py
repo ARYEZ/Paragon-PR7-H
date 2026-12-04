@@ -322,7 +322,7 @@ def companions(video: str) -> list[str]:
 
 def movie_rename_pairs(m: dict, details: dict, folder_too: bool = True) -> list[tuple[str, str]]:
     """(old, new) paths that give a movie the original's name, "Title (Year)": its video and the files named after it,
-    then (a movie with a folder to itself) the folder. Run them with rename.run, so Undo Batch can take them back."""
+    then (a movie with a folder to itself) the folder. Run them with rename.run, so Undo (Ctrl+Z) can take them back."""
     video = m["video_file"]
     ext = os.path.splitext(video)[1]
     new_base = os.path.splitext(movie_filename(details, ext))[0]

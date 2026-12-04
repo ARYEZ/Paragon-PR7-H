@@ -1,28 +1,40 @@
-"""Music tags (no Qt), through mutagen: reading and writing tags and cover art for MP3, FLAC, M4A, OGG / Opus and the
-rest, tag <-> filename patterns, and the renames they make. Ported from the original's TagManager.
+"""Music tags for the MUSIC section (no Qt): its view of PR7-H's one tag engine, pr7h/tagger/tags.py (PR7-L's, moved
+into PR7-H in 0.8.0). The section speaks in lower-case names (title, tracknumber, publisher ...); the engine in
+Mp3tag's (TITLE, TRACK, LABEL ...) and writes every format the way Mp3tag and Picard do, changing only the fields
+it's given. Tag <-> filename patterns and the renames they make are here too (ported from the original's
+TagManager).
+
+Every write takes `snaps`: a list that gets each file's whole tag as it was (once per file), so the window can put
+them back with Undo (Ctrl+Z), as the TAGS section does.
 
 Fixes from the original: on MP3s, Comment, BPM, Record Label, Copyright, Conductor, Mood and Encoded By are written
-(the original only wrote nine frames and dropped the rest without a word); a cover keeps its real type (PNG stays
-PNG); tag -> filename renames can't overwrite (they go through rename.run) and can be undone."""
+(the original only wrote nine frames); a cover keeps its real type (PNG stays PNG); tag -> filename renames can't
+overwrite (they go through rename.run) and can be undone."""
 
 from __future__ import annotations
 
-import base64
 import os
 import re
 
-AUDIO_EXTS = (".mp3", ".flac", ".m4a", ".mp4", ".ogg", ".opus", ".wma", ".wav", ".aiff", ".ape", ".aac")
-# our field -> what mutagen's easy interface calls it
+from .tagger import tags as engine
+
+AUDIO_EXTS = tuple(sorted(engine.AUDIO_EXTENSIONS))
 FIELDS = ["title", "artist", "album", "albumartist", "date", "tracknumber", "discnumber", "genre", "comment",
-          "composer", "bpm", "copyright", "encodedby", "mood", "conductor", "publisher"]
-EASY_NAME = {"publisher": "organization"}
+          "composer", "bpm", "copyright", "encodedby", "mood", "conductor", "publisher",
+          "musicbrainz_albumid", "musicbrainz_trackid", "musicbrainz_releasetrackid", "musicbrainz_artistid",
+          "musicbrainz_albumartistid", "musicbrainz_releasegroupid"]
+# our field -> the engine's (Mp3tag's) name
+ENGINE_NAME = {"date": "YEAR", "tracknumber": "TRACK", "publisher": "LABEL"}
+# read as well, for files tagged before (mutagen's easy interface wrote the label as ORGANIZATION in FLAC / Ogg)
+ALSO_READ = {"publisher": ("ORGANIZATION", "PUBLISHER")}
+MULTI_VALUED = {"genre", "publisher",          # chips in the Tag Editor: several values, not one "Rock; Pop" text
+                "musicbrainz_artistid", "musicbrainz_albumartistid"}   # one id per credited artist, as Picard writes
 ALIASES = {"year": "date", "track": "tracknumber", "disc": "discnumber", "label": "publisher"}
 LABELS = {"title": "Title", "artist": "Artist", "album": "Album", "albumartist": "Album Artist", "date": "Year",
           "tracknumber": "Track", "discnumber": "Disc", "genre": "Genre", "comment": "Comment", "composer": "Composer",
           "bpm": "BPM", "copyright": "Copyright", "encodedby": "Encoded By", "mood": "Mood", "conductor": "Conductor",
           "publisher": "Record Label"}
 MULTI_SPLIT = re.compile(r"\s*[;/,]\s*")
-_registered = False
 
 
 class TagError(Exception):
@@ -30,191 +42,116 @@ class TagError(Exception):
 
 
 def is_audio(path: str) -> bool:
-    return os.path.splitext(path)[1].lower() in AUDIO_EXTS
+    return os.path.splitext(path)[1].lower() in engine.AUDIO_EXTENSIONS
 
 
-def _register():
-    """EasyID3 has no "comment": the original's MP3 comments were never written. Register it (COMM, English)."""
-    global _registered
-    if _registered:
-        return
-    from mutagen.easyid3 import EasyID3
-    from mutagen.id3 import COMM
-
-    def get(id3, key):
-        return [t for f in id3.getall("COMM") for t in f.text if f.desc == ""] or \
-               [t for f in id3.getall("COMM") for t in f.text]
-
-    def set_(id3, key, value):
-        id3.delall("COMM")
-        id3.add(COMM(encoding=3, lang="eng", desc="", text=list(value)))
-
-    def delete(id3, key):
-        id3.delall("COMM")
-
-    EasyID3.RegisterKey("comment", get, set_, delete)
-    # TMOO is an ID3v2.4 frame: saved as v2.3 (what older players read, as the original saved) it would be dropped.
-    # TXXX:MOOD survives v2.3, and Mp3tag / foobar2000 read it as Mood.
-    EasyID3.RegisterTXXXKey("mood", "MOOD")
-    _registered = True
+def _name(field: str) -> str:
+    return ENGINE_NAME.get(field, field.upper())
 
 
-def _open(path: str, easy: bool = True):
-    import mutagen
-    _register()
+def options() -> engine.WriteOptions:
+    """How tags are written, for the whole of PR7-H: the TAGS section's Options (ID3v2.3 + ID3v1 by default)."""
     try:
-        audio = mutagen.File(path, easy=easy)
+        from .tagger import settings
+        return engine.WriteOptions(id3v2_version=settings.get_int("id3v2_version", 3),
+                                   id3v1=settings.get_bool("id3v1", True),
+                                   preserve_mtime=settings.get_bool("preserve_mtime", False))
+    except Exception:  # noqa: BLE001 - no settings (no Qt): Mp3tag's defaults
+        return engine.WriteOptions()
+
+
+def _read(path: str) -> engine.TagFile:
+    try:
+        return engine.read(path)
+    except engine.UnsupportedFile as e:
+        raise TagError(f"{os.path.basename(path)} isn't a music file PR7-H can read.") from e
     except Exception as e:  # noqa: BLE001 - mutagen raises many kinds for a broken file
         raise TagError(f"{os.path.basename(path)} can't be read: {e}") from e
-    if audio is None:
-        raise TagError(f"{os.path.basename(path)} isn't a music file mutagen knows.")
-    return audio
+
+
+def _snap(path: str, snaps: list | None) -> None:
+    if snaps is not None and all(os.path.normcase(s.path) != os.path.normcase(path) for s in snaps):
+        try:
+            snaps.append(engine.snapshot(path))
+        except Exception:  # noqa: BLE001 - the save itself reports a file that can't be read
+            pass
 
 
 def read_tags(path: str) -> dict:
-    """{field: text} (lists joined with "; "), plus year / track / disc and _duration, _bitrate, _samplerate."""
-    audio = _open(path)
+    """{field: text} (several values joined with "; "), plus year / track / disc and _duration, _bitrate,
+    _samplerate."""
+    tf = _read(path)
     out = {}
-    tags = audio.tags or {}
     for f in FIELDS:
-        try:
-            v = tags.get(EASY_NAME.get(f, f))
-        except Exception:  # noqa: BLE001 - a format without the key
-            v = None
-        if v:
-            out[f] = "; ".join(str(x) for x in v) if isinstance(v, list) else str(v)
+        values = tf.fields.get(_name(f)) or next((tf.fields[k] for k in ALSO_READ.get(f, ()) if tf.fields.get(k)), [])
+        if values:
+            out[f] = "; ".join(values)
     out["year"] = out.get("date", "")[:4]
     out["track"] = out.get("tracknumber", "").split("/")[0]
     out["disc"] = out.get("discnumber", "").split("/")[0]
-    info = getattr(audio, "info", None)
-    out["_duration"] = float(getattr(info, "length", 0) or 0)
-    out["_bitrate"] = int(getattr(info, "bitrate", 0) or 0)
-    out["_samplerate"] = int(getattr(info, "sample_rate", 0) or 0)
+    out["_duration"] = float(tf.info.length or 0)
+    out["_bitrate"] = int(tf.info.bitrate or 0)
+    out["_samplerate"] = int(tf.info.sample_rate or 0)
     return out
 
 
-def write_tags(path: str, values: dict) -> list[str]:
-    """Set fields (an empty value takes the field away). Returns the fields this format can't hold (left out)."""
-    audio = _open(path)
-    if audio.tags is None:
-        try:
-            audio.add_tags()
-        except Exception:  # noqa: BLE001
-            pass
-    skipped = []
+def write_tags(path: str, values: dict, snaps: list | None = None) -> list[str]:
+    """Set fields (an empty value takes the field away); the rest of the tag stays as it is. Returns the fields this
+    format can't hold (left out): an MP4 keeps BPM only as a number."""
+    changes, skipped = {}, []
     for key, value in values.items():
         f = ALIASES.get(key, key)
         if f.startswith("_") or f not in FIELDS:
             continue
-        name = EASY_NAME.get(f, f)
-        value = "" if value is None else str(value).strip()
-        try:
-            if value:
-                audio[name] = value
-            elif name in audio:
-                del audio[name]
-        except (KeyError, ValueError, TypeError):
+        text = "" if value is None else str(value).strip()
+        parts = [p for p in re.split(r"\s*;\s*", text) if p] if f in MULTI_VALUED else ([text] if text else [])
+        if f == "bpm" and parts and not parts[0].isdigit() and path.lower().endswith((".m4a", ".mp4", ".m4b")):
             skipped.append(f)
+            continue
+        changes[_name(f)] = parts or None
+        for old in ALSO_READ.get(f, ()):
+            changes.setdefault(old, None)        # the label written the old way goes, so it isn't read twice
+    if not changes:
+        return skipped
+    _snap(path, snaps)
     try:
-        if type(audio).__name__ == "EasyMP3" or path.lower().endswith(".mp3"):
-            audio.save(v2_version=3)
-        else:
-            audio.save()
+        engine.save(path, changes, None, options())
+    except engine.UnsupportedFile as e:
+        raise TagError(f"{os.path.basename(path)} isn't a music file PR7-H can write.") from e
     except Exception as e:  # noqa: BLE001
         raise TagError(f"{os.path.basename(path)} can't be saved: {e}") from e
     return skipped
 
 
-def remove_all_tags(path: str) -> None:
-    audio = _open(path, easy=False)
+def remove_all_tags(path: str, snaps: list | None = None) -> None:
+    _snap(path, snaps)
     try:
-        audio.delete()
+        engine.remove_tags(path, options())
     except Exception as e:  # noqa: BLE001
         raise TagError(f"{os.path.basename(path)}: {e}") from e
 
 
 # ------------------------------------------------------------------------------------------------ covers
 def mime_of(data: bytes) -> str:
-    return "image/png" if data[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"
+    return engine.image_mime(data)
 
 
 def read_cover(path: str) -> bytes | None:
-    audio = _open(path, easy=False)
-    tags = audio.tags
-    if tags is None:
-        pics = getattr(audio, "pictures", None)
-        return pics[0].data if pics else None
-    name = type(audio).__name__
-    if hasattr(tags, "getall"):                                      # ID3
-        frames = tags.getall("APIC")
-        front = [f for f in frames if f.type == 3]
-        return (front or frames)[0].data if frames else None
-    if name == "FLAC":
-        return audio.pictures[0].data if audio.pictures else None
-    if "covr" in tags:
-        return bytes(tags["covr"][0])
-    for key in ("metadata_block_picture", "METADATA_BLOCK_PICTURE"):
-        if key in tags:
-            from mutagen.flac import Picture
-            return Picture(base64.b64decode(tags[key][0])).data
-    return None
+    """The front cover (or the first picture when none is marked front)."""
+    pics = _read(path).pictures
+    front = next((p for p in pics if p.type == engine.FRONT), pics[0] if pics else None)
+    return front.data if front else None
 
 
-def _picture(data: bytes):
-    from mutagen.flac import Picture
-    pic = Picture()
-    pic.type, pic.mime, pic.desc, pic.data = 3, mime_of(data), "Cover", data
+def write_cover(path: str, data: bytes | None, snaps: list | None = None) -> None:
+    """Put a front cover in (replacing the front cover; other pictures stay), or take every picture away (None)."""
+    keep = [p for p in _read(path).pictures if p.type != engine.FRONT] if data else []
+    pictures = ([engine.Picture(data, type=engine.FRONT, desc="Cover")] if data else []) + keep
+    _snap(path, snaps)
     try:
-        from io import BytesIO
-        from PIL import Image
-        im = Image.open(BytesIO(data))
-        pic.width, pic.height, pic.depth = im.width, im.height, 24
-    except Exception:  # noqa: BLE001 - size is optional
-        pass
-    return pic
-
-
-def write_cover(path: str, data: bytes | None) -> None:
-    """Put a cover in (replacing any), or take it away (None)."""
-    audio = _open(path, easy=False)
-    name = type(audio).__name__
-    try:
-        if name in ("MP3", "AIFF", "WAVE") or path.lower().endswith(".mp3"):
-            from mutagen.id3 import APIC
-            if audio.tags is None:
-                audio.add_tags()
-            audio.tags.delall("APIC")
-            if data:
-                audio.tags.add(APIC(encoding=3, mime=mime_of(data), type=3, desc="Cover", data=data))
-            audio.save(v2_version=3) if name == "MP3" else audio.save()
-        elif name == "FLAC":
-            audio.clear_pictures()
-            if data:
-                audio.add_picture(_picture(data))
-            audio.save()
-        elif name in ("MP4", "M4A"):
-            from mutagen.mp4 import MP4Cover
-            if audio.tags is None:
-                audio.add_tags()
-            if data:
-                fmt = MP4Cover.FORMAT_PNG if mime_of(data) == "image/png" else MP4Cover.FORMAT_JPEG
-                audio.tags["covr"] = [MP4Cover(data, imageformat=fmt)]
-            elif "covr" in audio.tags:
-                del audio.tags["covr"]
-            audio.save()
-        elif name in ("OggVorbis", "OggOpus", "OggFLAC"):
-            for key in ("metadata_block_picture", "METADATA_BLOCK_PICTURE"):
-                if key in audio.tags:
-                    del audio.tags[key]
-            if data:
-                audio.tags["metadata_block_picture"] = [base64.b64encode(_picture(data).write()).decode("ascii")]
-            audio.save()
-        else:
-            raise TagError(f"{os.path.basename(path)}: covers can't be put in this kind of file.")
-    except TagError:
-        raise
+        engine.save(path, {}, pictures, options())
     except Exception as e:  # noqa: BLE001
-        raise TagError(f"{os.path.basename(path)}: {e}") from e
+        raise TagError(f"{os.path.basename(path)}: covers can't be put in this file ({e}).") from e
 
 
 # ------------------------------------------------------------------------------------------------ patterns

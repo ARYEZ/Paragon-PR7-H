@@ -2,8 +2,8 @@
 together; cover art; genres and record labels as chips), Tag <-> Filename, the MusicBrainz lookup for a song and
 the MusicBrainz album lookup (tracks matched to files), and the music library (artists, albums, tracks).
 
-From the original's Tags tab, the renamer's Tags menu opens the same dialogs on the files in its list. With PR7-L
-(the family's tag editor) installed, OPEN IN PR7-L hands it the files."""
+From the original's Tags tab, the renamer's Tags menu opens the same dialogs on the files in its list. OPEN IN TAGS
+hands the files to the TAGS section (PR7-L's Mp3tag-style editor, part of PR7-H since 0.8)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QListWidgetItem, QPushButton, QRadioButton, QScrollArea, QSplitter, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import family, media, music, musicbrainz, rename, settings, tags, theme, work
+from . import media, music, musicbrainz, rename, settings, tags, theme, work
 from .files import human_size
 from .media_ui import GenreChips, MediaSettings, Picture, TagChips, field, library_folders
 
@@ -28,17 +28,6 @@ TEXT_FIELDS = [("title", 0, 0), ("artist", 1, 0), ("album", 2, 0), ("albumartist
 
 def audio_only(files: list[str]) -> list[str]:
     return [f for f in files if tags.is_audio(f)]
-
-
-def pr7l_installed() -> bool:
-    try:
-        return family.find("PR7-L") is not None
-    except Exception:  # noqa: BLE001 - not on Windows
-        return False
-
-
-def open_in_pr7l(files: list[str]) -> bool:
-    return bool(files) and family.launch("PR7-L", files)
 
 
 # ------------------------------------------------------------------------------------------------ tag editor
@@ -134,10 +123,10 @@ class TagEditor(QDialog):
         bottom.addWidget(mb)
         bottom.addWidget(revert)
         bottom.addWidget(clear)
-        if pr7l_installed():
-            l_btn = QPushButton("OPEN IN PR7-L")
-            l_btn.clicked.connect(lambda: open_in_pr7l(self.files))
-            bottom.addWidget(l_btn)
+        self.tags_btn = QPushButton("OPEN IN TAGS")
+        self.tags_btn.setToolTip("Every file in the TAGS section: actions, converters, Discogs, export")
+        self.tags_btn.clicked.connect(self.open_in_tags)
+        bottom.addWidget(self.tags_btn)
         bottom.addStretch(1)
         self.status = QLabel("")
         self.status.setProperty("role", "dim")
@@ -197,16 +186,17 @@ class TagEditor(QDialog):
         return v
 
     def _write(self, files: list[str], values: dict, cover: bool) -> list[str]:
-        errors = []
+        errors, snaps = [], []
         for f in files:
             try:
                 if cover:
-                    tags.write_cover(f, self.cover or None)
-                skipped = tags.write_tags(f, values)
+                    tags.write_cover(f, self.cover or None, snaps)
+                skipped = tags.write_tags(f, values, snaps)
                 if skipped:
                     errors.append(f"{os.path.basename(f)}: can't hold {', '.join(tags.LABELS[s] for s in skipped)}")
             except tags.TagError as e:
                 errors.append(str(e))
+        self.window.record_tag_step(snaps)          # Undo (Ctrl+Z) puts the tags back
         return errors
 
     def save(self):
@@ -283,13 +273,23 @@ class TagEditor(QDialog):
         targets = self.files if self.all_box.isChecked() else [self.current]
         if not self.window._ask("confirm", f"Take every tag and the cover out of {len(targets)} file(s)?"):
             return
+        snaps = []
         for f in targets:
             try:
-                tags.remove_all_tags(f)
+                tags.remove_all_tags(f, snaps)
             except tags.TagError as e:
                 self.window._ask("error", str(e))
+        self.window.record_tag_step(snaps)
         self.saved = True
         self.load(self.index)
+
+    def open_in_tags(self):
+        """The files go to TAGS and this dialog closes (edits not yet saved are asked about first)."""
+        if (self.dirty or self.cover_changed) and not self.window._ask(
+                "confirm", "Your changes here aren't saved. Open the files in TAGS anyway?"):
+            return
+        self.accept()
+        self.window.open_tags(self.files)
 
     def lookup(self):
         v = self.values()
@@ -305,7 +305,7 @@ class TagEditor(QDialog):
 
 # ------------------------------------------------------------------------------------------------ tag <-> filename
 class TagFilenameDialog(QDialog):
-    """Tag -> Filename (rename from the tags: a batch, Undo Batch takes it back) or Filename -> Tag (tags read out of
+    """Tag -> Filename (rename from the tags: a batch, Undo (Ctrl+Z) takes it back) or Filename -> Tag (tags read out of
     the names), with a pattern and a preview."""
 
     def __init__(self, mode: str, files: list[str], window, parent=None):
@@ -391,15 +391,16 @@ class TagFilenameDialog(QDialog):
             if batch.errors:
                 self.window._ask("error", "Some weren't renamed:\n" + "\n".join(f"{os.path.basename(o)}: {e}"
                                                                               for o, e in batch.errors[:8]))
-            self.window.status(f"Renamed {self.done_count} from their tags: Undo Batch (Ctrl+Z) takes it back.")
+            self.window.status(f"Renamed {self.done_count} from their tags: Undo (Ctrl+Z) takes it back.")
         else:
-            errors = []
+            errors, snaps = [], []
             for f, t in self.found.items():
                 try:
-                    tags.write_tags(f, t)
+                    tags.write_tags(f, t, snaps)
                     self.done_count += 1
                 except tags.TagError as e:
                     errors.append(str(e))
+            self.window.record_tag_step(snaps)
             if errors:
                 self.window._ask("error", "\n".join(errors[:8]))
             self.window.status(f"Tags written to {self.done_count} file(s).")
@@ -678,16 +679,17 @@ class AlbumLookup(QDialog):
         return {ti: self.files[cb.currentIndex() - 1] for ti, cb in enumerate(self.combos) if cb.currentIndex() > 0}
 
     def apply(self):
-        errors = []
+        errors, snaps = [], []
         cover = self.cover if self.with_cover.isChecked() else None
         for ti, f in self.mapping().items():
             try:
                 if cover:
-                    tags.write_cover(f, cover)
-                tags.write_tags(f, musicbrainz.tags_for(self.tracks[ti]))
+                    tags.write_cover(f, cover, snaps)
+                tags.write_tags(f, musicbrainz.tags_for(self.tracks[ti]), snaps)
                 self.applied += 1
             except tags.TagError as e:
                 errors.append(str(e))
+        self.window.record_tag_step(snaps)
         if cover and self.folder_cover.isChecked() and self.files:
             try:
                 music.save_folder_cover(os.path.dirname(self.files[0]), cover)
@@ -731,10 +733,10 @@ class MusicPage(QWidget):
         self.folders_btn.clicked.connect(self.settings)
         for b in (self.update_btn, self.editor_btn, self.lookup_btn, self.t2f_btn, self.f2t_btn, self.folders_btn):
             bar.addWidget(b)
-        if pr7l_installed():
-            self.pr7l_btn = QPushButton("OPEN IN PR7-L")
-            self.pr7l_btn.clicked.connect(lambda: open_in_pr7l(self.album_files()))
-            bar.addWidget(self.pr7l_btn)
+        self.tags_btn = QPushButton("OPEN IN TAGS")
+        self.tags_btn.setToolTip("The album in the TAGS section: actions, converters, Discogs, export")
+        self.tags_btn.clicked.connect(lambda: self.window.open_tags(self.album_files()))
+        bar.addWidget(self.tags_btn)
         bar.addSpacing(12)
         self.filter = QLineEdit()
         self.filter.setPlaceholderText("Filter artists")
@@ -943,6 +945,12 @@ class MusicPage(QWidget):
         al = self.current_album()
         if al:
             QDesktopServices.openUrl(QUrl.fromLocalFile(al["path"]))
+
+    def tags_changed(self, paths: list[str]) -> None:
+        """Undo put tags back: the album shown reads its tracks again if it holds any of them."""
+        al = self.current_album()
+        if al and {os.path.normcase(p) for p in paths} & {os.path.normcase(t) for t in al["tracks"]}:
+            self.show_album()
 
     def rescan_album(self):
         """The album again, and the cache with it (the original's RESCAN ALBUM left the cache as it was)."""

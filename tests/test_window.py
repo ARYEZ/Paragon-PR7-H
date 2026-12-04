@@ -1,4 +1,5 @@
 """The window, driven the way a person uses it: add files, add methods, read the preview, START BATCH, undo."""
+import json
 import os
 import subprocess
 import sys
@@ -200,6 +201,25 @@ def test_one_window_takes_files_from_later_launches(window, folder, wait):
 def test_command_line():
     paths, new = app.parse(["-new-window", "a.txt", '"b c.txt"'])
     assert new and paths == [os.path.abspath("a.txt"), os.path.abspath("b c.txt")]
+    assert app.wants_tags(["--tags", "x"]) and not app.wants_tags(["tags"])     # a folder called "tags" isn't it
+
+
+def test_tag_with_pr7h_hands_the_album_to_tags(window, tmp_path, wait):
+    """Explorer's "Tag with PR7-H" (PR7-L's entry): a later launch with --tags opens the folder in TAGS."""
+    import shutil
+    album = tmp_path / "Album"
+    album.mkdir()
+    for n, ext in (("01 a", "flac"), ("02 b", "mp3")):
+        shutil.copy(Path(__file__).parent / "data" / f"blank.{ext}", album / f"{n}.{ext}")
+    server = app.listen(window)
+    root = str(Path(__file__).resolve().parents[1])
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); from PySide6.QtCore import QCoreApplication; "
+            "q = QCoreApplication([]); from pr7h import app; sys.exit(0 if app.hand_over([sys.argv[2]], 'tags') else 3)")
+    proc = subprocess.Popen([sys.executable, "-c", code, root, str(album)])
+    assert wait(lambda: len(window.tags.model.rows) == 2, timeout=30)
+    assert window.current_section == "tags" and window.tags.folder == str(album)
+    assert wait(lambda: proc.poll() is not None, timeout=15) and proc.returncode == 0
+    server.close()
 
 
 def test_finish_switch(window):
@@ -207,3 +227,19 @@ def test_finish_switch(window):
     window.set_finish("aurora")
     assert theme.FINISH == "aurora" and window.acts["finish_aurora"].isChecked()
     window.set_finish("obsidian")
+
+
+def test_selftest_renames_undoes_and_tags(tmp_path):
+    """--selftest (CI runs it with the installed exe): rename + undo, and TAGS' engine writes a tag into a WAV."""
+    folder = tmp_path / "Files"
+    folder.mkdir()
+    for n in ("alpha.txt", "beta.txt"):
+        (folder / n).write_text(n)
+    out = tmp_path / "out.json"
+    root = str(Path(__file__).resolve().parents[1])
+    env = {**os.environ, "PYTHONPATH": root}
+    subprocess.run([sys.executable, "-m", "pr7h", "--selftest", str(folder), str(out)], env=env, timeout=120,
+                   cwd=str(tmp_path))
+    got = json.loads(out.read_text(encoding="utf-8"))
+    assert got["renamed"] == ["ALPHA_01.txt", "BETA_02.txt"] and got["after"] == ["alpha.txt", "beta.txt"]
+    assert got["tags"] == "PR7-H selftest" and got["tag_formats_missing"] == []

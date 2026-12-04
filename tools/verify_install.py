@@ -2,7 +2,7 @@
 
 `installed` runs the installed PR7-H.exe offscreen on a folder of files (--selftest): it renames them (upper case
 and a number) and undoes it, which shows the frozen program has Qt, the Inter fonts, mutagen and Pillow. It also checks
-"Rename with PR7-H" on Explorer's menu. `uninstalled` checks all of it is gone."""
+"Rename with PR7-H" and "Tag with PR7-H" on Explorer's menu. `uninstalled` checks all of it is gone."""
 import json
 import os
 import subprocess
@@ -18,6 +18,9 @@ SHORTCUT = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" 
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{3FA27636-2A77-4815-B2CF-00BABAAF7502}_is1"
 MENUS = (r"Software\Classes\*\shell\PR7H", r"Software\Classes\Directory\shell\PR7H",
          r"Software\Classes\Directory\Background\shell\PR7H")
+# "Tag with PR7-H" (PR7-L's entry, 0.8.0): folders and music files, opening them in TAGS
+TAG_MENUS = (r"Software\Classes\Directory\shell\PR7HTags", r"Software\Classes\SystemFileAssociations\.mp3\shell\PR7HTags",
+             r"Software\Classes\SystemFileAssociations\.flac\shell\PR7HTags")
 
 
 def value(path, name=""):
@@ -45,6 +48,10 @@ def installed():
     for key in MENUS:
         cmd = value(key + r"\command") or ""
         check(value(key) == "Rename with PR7-H" and str(exe).lower() in cmd.lower(), f"Explorer menu {key}: {cmd}", p)
+    for key in TAG_MENUS:
+        cmd = value(key + r"\command") or ""
+        check(value(key) == "Tag with PR7-H" and "--tags" in cmd and str(exe).lower() in cmd.lower(),
+              f"Explorer menu {key}: {cmd}", p)
     with tempfile.TemporaryDirectory() as d:
         folder = Path(d) / "Files"
         folder.mkdir()
@@ -58,6 +65,8 @@ def installed():
         check(got.get("after") == ["alpha.txt", "beta.txt", "gamma.txt"], "and undoes it", p)
         check(got.get("fonts") is True, "Inter fonts", p)
         check(got.get("libraries") is True, "mutagen and Pillow are in the build", p)
+        check(got.get("tags") == "PR7-H selftest", f"TAGS' engine writes and reads a tag ({got.get('tags')})", p)
+        check(got.get("tag_formats_missing") == [], f"every mutagen format is in the build ({got.get('tag_formats_missing')})", p)
     return p
 
 
@@ -68,7 +77,7 @@ def uninstalled():
         check(not (APP / "PR7-H.exe").exists(), "program files removed", p)
         check(not SHORTCUT.exists(), "Start menu shortcut removed", p)
         check(value(UNINSTALL, "DisplayName") is None, "Installed apps entry removed", p)
-        for key in MENUS:
+        for key in MENUS + TAG_MENUS:
             check(value(key) is None, f"Explorer menu removed: {key}", p)
         if not p or time.time() > deadline:
             return p

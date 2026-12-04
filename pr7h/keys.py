@@ -1,4 +1,4 @@
-"""The user's own API keys (TMDB, Fanart.tv). PR7-H ships with none: each user gets theirs free from the site.
+"""The user's own API keys (TMDB, Fanart.tv, the Discogs token). PR7-H ships with none: each user gets theirs free from the site.
 
 On Windows they're kept in Credential Manager ("Paragon PR7-H/tmdb"), which Windows protects with the user's login;
 the registry, where the other settings live, is plain text any program can read. Elsewhere (tests, Linux) they're in
@@ -10,7 +10,7 @@ import sys
 
 from . import settings
 
-SERVICES = {"tmdb": "TMDB", "fanart": "Fanart.tv"}
+SERVICES = {"tmdb": "TMDB", "fanart": "Fanart.tv", "discogs": "Discogs"}
 TARGET = "Paragon PR7-H/{}"
 STORE = "credman" if sys.platform == "win32" else "settings"
 

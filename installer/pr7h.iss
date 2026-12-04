@@ -2,7 +2,8 @@
 ;   iscc /DAppVersion=0.1.0 installer\pr7h.iss      (after pyinstaller pr7h.spec has made dist\PR7-H)
 ;
 ; Per-user (no admin rights) into %LOCALAPPDATA%\Programs\PR7-H, with a Start menu entry; ticked by default,
-; "Rename with PR7-H" on Explorer's right-click menu for files and folders (PR7-H --register: shell.py).
+; "Rename with PR7-H" on Explorer's right-click menu for files and folders, "Tag with PR7-H" for folders and music
+; files (PR7-H --register: shell.py).
 ; --unregister on uninstall. Presets, the undo history and settings stay.
 
 #ifndef AppVersion
@@ -40,7 +41,7 @@ CloseApplications=yes
 RestartApplications=no
 
 [Tasks]
-Name: "explorer"; Description: "Add ""Rename with PR7-H"" to Explorer's right-click menu"; GroupDescription: "Windows:"
+Name: "explorer"; Description: "Add ""Rename with PR7-H"" and ""Tag with PR7-H"" to Explorer's right-click menu"; GroupDescription: "Windows:"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]

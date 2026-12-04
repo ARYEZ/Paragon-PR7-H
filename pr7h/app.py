@@ -3,6 +3,7 @@
     PR7-H.exe [files and folders ...]     add them to the list (in the PR7-H window that's open already: Explorer's
                                           "Rename with PR7-H" on 20 selected files starts PR7-H 20 times, and they all
                                           end up in one window)
+    PR7-H.exe --tags [folders and files]  open them in TAGS (Explorer's "Tag with PR7-H"), in the open window too
     PR7-H.exe -new-window ...             a window of its own
     PR7-H.exe --register / --unregister   "Rename with PR7-H" on Explorer's menu for files and folders (the installer
                                           runs these)
@@ -43,14 +44,19 @@ def parse(argv: list[str]) -> tuple[list[str], bool]:
     return paths, new
 
 
-def hand_over(paths: list[str]) -> bool:
-    """If a PR7-H window is open, give it the files and return True."""
+def wants_tags(argv: list[str]) -> bool:
+    """--tags: the files are for the TAGS section (Explorer's "Tag with PR7-H")."""
+    return any(a.startswith("-") and a.lower().lstrip("-") == "tags" for a in argv)
+
+
+def hand_over(paths: list[str], section: str | None = None) -> bool:
+    """If a PR7-H window is open, give it the files (for `section`: "tags", or the renamer) and return True."""
     from PySide6.QtNetwork import QLocalSocket
     s = QLocalSocket()
     s.connectToServer(server_name())
     if not s.waitForConnected(TIMEOUT_MS):
         return False
-    s.write(json.dumps({"paths": paths}).encode() + b"\n")
+    s.write(json.dumps({"paths": paths, "section": section}).encode() + b"\n")
     s.flush()
     s.waitForBytesWritten(TIMEOUT_MS)
     # The window closes the connection once it has the message: wait for that, so this process doesn't end before
@@ -99,7 +105,9 @@ def _serve(window, server):
                     msg = json.loads(buf.decode())
                 except ValueError:
                     return
-                if msg.get("paths"):
+                if msg.get("section") == "tags":
+                    window.open_tags(list(msg.get("paths") or []))
+                elif msg.get("paths"):
                     window.open_paths(list(msg["paths"]))
                 if window.isMinimized():
                     window.showNormal()
@@ -113,6 +121,41 @@ def _serve(window, server):
     server.newConnection.connect(connection)
     window.instance_server = server
     return server
+
+
+# mutagen.File chooses one of these at run time, so PyInstaller can't see them: the build must collect them all
+TAG_FORMAT_MODULES = ("mp3", "flac", "oggvorbis", "oggopus", "oggspeex", "oggflac", "mp4", "asf", "wavpack",
+                      "monkeysaudio", "musepack", "wave", "aiff", "trueaudio", "dsf", "apev2", "id3")
+
+
+def _missing_tag_formats() -> list[str]:
+    import importlib
+    missing = []
+    for name in TAG_FORMAT_MODULES:
+        try:
+            importlib.import_module("mutagen." + name)
+        except ImportError:
+            missing.append(name)
+    return missing
+
+
+def _tag_selftest() -> str:
+    """TAGS' engine writes a title into a WAV made here and reads it back: the tag engine works in the build."""
+    import tempfile
+    import wave
+
+    from .tagger import tags as engine
+    path = os.path.join(tempfile.mkdtemp(), "selftest.wav")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\0\0" * 800)
+    try:
+        engine.save(path, {"TITLE": ["PR7-H selftest"]})
+        return (engine.read(path).fields.get("TITLE") or [""])[0]
+    except Exception as e:  # noqa: BLE001 - reported in the output
+        return f"{type(e).__name__}: {e}"
 
 
 def selftest(folder: str, out: str) -> int:
@@ -154,7 +197,8 @@ def selftest(folder: str, out: str) -> int:
         except ImportError:
             libs = False
         result.update({"version": __version__, "before": before, "renamed": renamed, "after": after,
-                       "fonts": "Inter" in QFontDatabase.families(), "libraries": libs})
+                       "fonts": "Inter" in QFontDatabase.families(), "libraries": libs,
+                       "tags": _tag_selftest(), "tag_formats_missing": _missing_tag_formats()})
     except Exception as e:  # noqa: BLE001 - reported in the output
         result = {"error": f"{type(e).__name__}: {e}"}
     with open(out, "w", encoding="utf-8") as fh:
@@ -174,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         from . import shell
         return shell.run(argv[0])
     paths, new = parse(argv)
+    section = "tags" if wants_tags(argv) else None
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 
@@ -181,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setOrganizationName("Paragon")
     app.setApplicationName("PR7-H")
-    if not new and hand_over(paths):
+    if not new and hand_over(paths, section):
         return 0
     from . import finish
     theme.set_finish(finish.start(settings.get("finish", "obsidian")))
@@ -194,10 +239,12 @@ def main(argv: list[str] | None = None) -> int:
     w = MainWindow()
     # Explorer starts one PR7-H per selected file, all at once: if another of them took the name first, hand over to
     # it instead of opening a second window.
-    if not new and listen(w) is None and hand_over(paths):
+    if not new and listen(w) is None and hand_over(paths, section):
         w.deleteLater()
         return 0
-    if paths:
+    if section == "tags":
+        w.open_tags(paths)
+    elif paths:
         w.open_paths(paths)
     # one finish for the family: follow a switch made in another family app (finish.py)
     from PySide6.QtCore import QTimer

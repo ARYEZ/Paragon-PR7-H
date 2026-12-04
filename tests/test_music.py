@@ -70,7 +70,10 @@ def test_musicbrainz(web):
     tracks = musicbrainz.release_tracks("rel-1")
     assert tracks[1] == {"track": "2", "title": "Long Road Home", "artist": "The Signals feat. Ana",
                          "albumartist": "The Signals", "album": "Night Drive", "year": "2015", "discnumber": "",
-                         "duration": 240}
+                         "duration": 240,
+                         "ids": {"musicbrainz_albumid": "rel-1", "musicbrainz_releasegroupid": "rg-1",
+                                 "musicbrainz_albumartistid": "art-signals", "musicbrainz_releasetrackid": "trk-2",
+                                 "musicbrainz_trackid": "rec-2", "musicbrainz_artistid": "art-signals; art-ana"}}
     rec = musicbrainz.search_recording("Ignition", "The Signals")
     assert rec[0]["album"] == "Night Drive" and rec[0]["track"] == "1"
     assert musicbrainz.cover("rel-1") == JPEG and musicbrainz.cover("nope") is None
@@ -177,6 +180,18 @@ def test_album_lookup(window, wait, tmp_path, web):
     assert (t["title"], t["artist"], t["albumartist"], t["album"], t["year"]) == \
         ("Long Road Home", "The Signals feat. Ana", "The Signals", "Night Drive", "2015")
     assert tags.read_cover(files[0]) == JPEG and (d / "cover.jpg").exists()
+    # the MusicBrainz ids, in Picard's fields (a UFID frame for the recording, as Picard writes it)
+    from mutagen.id3 import ID3
+    from pr7h.tagger import tags as engine
+    f = engine.read(files[1]).fields
+    assert f["MUSICBRAINZ_ALBUMID"] == ["rel-1"] and f["MUSICBRAINZ_TRACKID"] == ["rec-2"]
+    assert f["MUSICBRAINZ_ARTISTID"] == ["art-signals", "art-ana"] and f["MUSICBRAINZ_RELEASEGROUPID"] == ["rg-1"]
+    assert ID3(files[1]).getall("UFID:http://musicbrainz.org")[0].data == b"rec-2"
+    # Undo (Ctrl+Z) puts every file's tag back as it was, cover included
+    window.acts["undo"].trigger()
+    t = tags.read_tags(files[1])
+    assert (t["title"], t.get("album")) == ("Long Road", None) and tags.read_cover(files[0]) is None
+    assert "MUSICBRAINZ_ALBUMID" not in engine.read(files[1]).fields
 
 
 def test_musicbrainz_song_in_editor(window, wait, tmp_path, web):
@@ -207,3 +222,22 @@ def test_music_section(window, wait, tmp_path):
     assert page.album_list.count() == 1 and page.a_title.text() == "Night Drive"
     assert wait(lambda: page.tracks.item(1, 1) is not None and page.tracks.item(1, 1).text() == "Long Road")
     assert len(page.album_files()) == 3
+
+
+def test_open_in_tags_hands_the_files_over(window, tmp_path, wait):
+    """OPEN IN TAGS (was OPEN IN PR7-L): the editor's files become TAGS' list; unsaved edits are asked about."""
+    from pr7h.music_ui import TagEditor
+    _d, files = _album(tmp_path)
+    ed = TagEditor(files, window)
+    ed.f["title"].setText("x")
+    ed.dirty.add("title")
+    window.answers["confirm"] = False
+    ed.open_in_tags()
+    assert window.current_section != "tags"                     # said no: nothing happens
+    window.answers["confirm"] = True
+    window.answers["save_tags"] = False
+    ed.open_in_tags()
+    assert window.current_section == "tags"
+    assert wait(lambda: len(window.tags.model.rows) == len(files), timeout=20)
+    assert sorted(t.path for t in window.tags.model.rows) == sorted(files)
+    window.show_section("renamer")

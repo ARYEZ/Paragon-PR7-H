@@ -61,6 +61,11 @@ def _artist(credit) -> str:
     return "".join(c.get("name", "") + c.get("joinphrase", "") for c in credit or []) or ""
 
 
+def _artist_ids(credit) -> str:
+    """The credited artists' MusicBrainz ids ("; " between them), as Picard writes MUSICBRAINZ_ARTISTID."""
+    return "; ".join(c["artist"]["id"] for c in credit or [] if (c.get("artist") or {}).get("id"))
+
+
 def search_recording(title: str, artist: str = "") -> list[dict]:
     q = " AND ".join(x for x in (f'recording:"{_q(title)}"' if title else "",
                                  f'artist:"{_q(artist)}"' if artist else "") if x)
@@ -93,9 +98,13 @@ def search_release(album: str, artist: str = "") -> list[dict]:
 
 
 def release_tracks(release_id: str) -> list[dict]:
-    data = _get(f"/release/{release_id}", inc="recordings+artist-credits")
+    data = _get(f"/release/{release_id}", inc="recordings+artist-credits+release-groups")
     album, year = data.get("title", ""), (data.get("date") or "")[:4]
     album_artist = _artist(data.get("artist-credit"))
+    album_artist_ids = _artist_ids(data.get("artist-credit"))
+    ids = {"musicbrainz_albumid": data.get("id", release_id),
+           "musicbrainz_releasegroupid": (data.get("release-group") or {}).get("id", ""),
+           "musicbrainz_albumartistid": album_artist_ids}
     media = data.get("media", [])
     out = []
     for disc_no, m in enumerate(media, 1):
@@ -104,7 +113,10 @@ def release_tracks(release_id: str) -> list[dict]:
             out.append({"track": str(t.get("number", t.get("position", ""))), "title": t.get("title", ""),
                         "artist": _artist(t.get("artist-credit")) or album_artist, "albumartist": album_artist,
                         "album": album, "year": year, "discnumber": str(disc_no) if len(media) > 1 else "",
-                        "duration": int(ms) // 1000})
+                        "duration": int(ms) // 1000,
+                        "ids": {**ids, "musicbrainz_releasetrackid": t.get("id", ""),
+                                "musicbrainz_trackid": (t.get("recording") or {}).get("id", ""),
+                                "musicbrainz_artistid": _artist_ids(t.get("artist-credit")) or album_artist_ids}})
     return out
 
 
@@ -155,9 +167,11 @@ def auto_match(tracks: list[dict], files: list[str], file_tags: dict[str, dict])
 
 
 def tags_for(track: dict) -> dict:
-    """What a matched file gets: the track's title, number, artist, the album's artist, album, year, disc."""
+    """What a matched file gets: the track's title, number, artist, the album's artist, album, year, disc, and the
+    MusicBrainz ids in Picard's fields (so Picard, Plex, Kodi and Lidarr match the album without guessing)."""
     t = {"title": track["title"], "tracknumber": track["track"], "artist": track["artist"],
          "albumartist": track.get("albumartist") or track["artist"], "album": track["album"], "date": track["year"]}
     if track.get("discnumber"):
         t["discnumber"] = track["discnumber"]
+    t.update({k: v for k, v in (track.get("ids") or {}).items() if v})
     return t

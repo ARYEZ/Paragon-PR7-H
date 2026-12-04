@@ -5,7 +5,7 @@ MovieEditorDialog) searches TMDB, shows every field, and writes the NFO and artw
 
 Fixes from the original: every field you can edit is saved (IMDB / TMDB id, sort title, set, writer, trailer were
 shown but dropped), the library updates after a save without a rescan, and renaming goes through the renamer's
-history, so Undo Batch takes it back."""
+history, so Undo (Ctrl+Z) takes it back."""
 
 from __future__ import annotations
 
@@ -94,7 +94,7 @@ class MoviesPage(QWidget):
         self.scrape_btn.clicked.connect(self.edit_selected)
         self.rename_btn = QPushButton("RENAME")
         self.rename_btn.setToolTip("Give the selected movies (file, its NFO and artwork, and folder) the name "
-                                   "“Title (Year)” from their NFO. Undo Batch takes it back.")
+                                   "“Title (Year)” from their NFO. Undo (Ctrl+Z) takes it back.")
         self.rename_btn.clicked.connect(self.rename_selected)
         self.art_btn = QPushButton("DOWNLOAD MISSING ART")
         self.art_btn.setToolTip("For the selected scraped movies: every kind of artwork they haven't got yet, from "
@@ -413,7 +413,7 @@ class MoviesPage(QWidget):
         if batch.errors:
             self.window._ask("error", "Some couldn't be renamed:\n" + "\n".join(f"{os.path.basename(o)}: {e}"
                                                                               for o, e in batch.errors[:8]))
-        self.window.status(f"Renamed {len(batch.renamed)}: Undo Batch (Ctrl+Z) takes it back.")
+        self.window.status(f"Renamed {len(batch.renamed)}: Undo (Ctrl+Z) takes it back.")
 
 
 # ------------------------------------------------------------------------------------------------ the editor
@@ -618,7 +618,7 @@ class MovieEditor(QDialog):
         self.write_nfo.setChecked(True)
         self.rename = QCheckBox("RENAME TO “TITLE (YEAR)”")
         self.rename.setToolTip("The video, the files named after it and (a movie in its own folder) the folder. "
-                               "Undo Batch takes it back.")
+                               "Undo (Ctrl+Z) takes it back.")
         self.rename.setChecked(settings.get_bool("movie_rename", False))
         lay.addWidget(self.write_nfo)
         lay.addWidget(self.rename)

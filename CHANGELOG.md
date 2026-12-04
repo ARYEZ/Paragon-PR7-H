@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.8.0
+
+- TAGS: PR7-L, the family's Mp3tag-style tag editor, is now a section of PR7-H, with every feature it had:
+  - Formats: MP3, FLAC, Ogg, Opus, M4A, WMA, WavPack, APE, MPC, WAV, AIFF, TTA and DSF.
+  - Tag panel: `< keep >` / `< blank >`.
+  - Covers.
+  - MusicBrainz (Ctrl+I), Discogs and Cover Art Archive.
+  - Converters: Tag - Filename, Filename - Tag, Text file - Tag and Tag - Tag, plus the Auto-numbering Wizard.
+  - Actions and Actions (Quick).
+  - Export templates and playlists.
+  - The filter (F3) and the file cache.
+  - Its menus and keys, which work while TAGS is shown. There, Ctrl+O, Ctrl+R and Del are TAGS' own; elsewhere
+    they are the renamer's.
+- One tag engine for MUSIC and TAGS (PR7-L's). The MUSIC section now writes tags the way TAGS does:
+  - MP3s as ID3v2.3 + ID3v1, as Mp3tag does (v2.4 in TAGS' Options).
+  - MusicBrainz ids from ALBUM LOOKUP (album, release group, artists, track, recording) in Picard's names, so
+    Picard, Kodi and Plex recognise the album.
+  - A changed cover replaces only the front cover, never the back or the booklet.
+- One Undo for everything: Ctrl+Z (the UNDO button, Batch > Undo) takes back the last change wherever it was made:
+  - a rename batch, a media rename, or a tag save in TAGS or MUSIC;
+  - after a restart, the last rename batch.
+  Undo Batch is now called Undo.
+- MUSIC's Tag Editor and music library have OPEN IN TAGS (it was OPEN IN PR7-L).
+- Explorer: "Tag with PR7-H" on folders and music files opens them in TAGS (PR7-L's "PR7-L" item).
+  "Rename with PR7-H" stays. Both come with the installer's Explorer task.
+- Coming from PR7-L: the first start takes PR7-L's settings, which PR7-L itself keeps:
+  - saved Actions, export templates, filter history, ID3 and cover options, columns, and the folders that were open;
+  - the Discogs token, which goes into Windows Credential Manager with the TMDB and Fanart.tv keys.
+- PR7-L is retired: its last release says so and offers to uninstall itself. PR7-U no longer offers it.
+
 ## 0.7.0
 
 - FILES (the original's File Library): a folder's files, with its subfolders' too (SUBFOLDERS), filtered by type
