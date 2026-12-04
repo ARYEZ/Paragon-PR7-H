@@ -18,15 +18,21 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `write_json` (atomic).
 - `pr7h/rename.py` (no Qt): the methods (`Method` dataclasses with `KIND`, `TITLE`, `enabled`, `apply_to`
   name|ext|both, `transform(text, Context)`, `summary()`): Replace, Remove, Insert, Case, Number, TVShow, DateTime,
-  Metadata, Swap (`METHODS`, `method_from` skips unknown kinds / fields). `new_name` / `preview`, `problems` (empty,
+  Metadata (TITLE "New Name": `expand` / `tag_value`, `{tag:arg}` patterns), Trim, Renumber, ListNames ("list"),
+  ListReplace, Swap, and the `FILE_METHODS` Timestamp ("Set Dates") / Attributes (they change the file, not the name)
+  (`METHODS`, `method_from` skips unknown kinds / fields). Stage 9: `plan(items, methods, mode, folder)` -> `Step`s
+  (target, times, attrs; `MODES` rename / copy / move, `target_folder` expands the output pattern), `check(steps,
+  mode)`, `execute(steps, mode)` -> `Batch` (mode, copied, made_dirs, changed = old dates / attributes); Copy never
+  touches an original. `new_name` / `preview`, `problems` (empty,
   illegal, trailing dot / space, reserved names, duplicates case-insensitively, a target held outside the batch or by
   a batch file keeping its name). `run(pairs)`: files whose target is held by a batch file (or a case-only change) go
   to `.pr7h-<hex>` first, then everything to its target; never overwrites; a failure puts the file back and is listed.
-  `undo(batch)` = run reversed. `History` (<data>\history.json, 50 batches, `last_undoable`), `export_log`, presets
+  `undo(batch)` = dates / attributes back, run reversed (a copy batch deletes copies unchanged since), made folders
+  removed. `History` (<data>\history.json, 50 batches, `last_undoable`), `export_log`, presets
   (<data>\presets\*.json, `{"app","format":1,"name","methods"}`), `from_pyrenamer` converts the script's presets
   (`~/.pyrenamer/presets`, its fixed rule order; Swap -> `only_selected`).
 - `pr7h/main_window.py`: Advanced Renamer's layout: toolbar (SmallKeys, SUBFOLDERS / FOLDERS TOO, filter, undo,
-  START BATCH), methods panel (list with check boxes, numbered; up / down / remove; PRESETS; `MethodEditor` built
+  START BATCH; the BATCH MODE / OUTPUT FOLDER row, settings "batch_mode" / "output_folder"), methods panel (list with check boxes, numbered; up / down / remove; PRESETS; `MethodEditor` built
   from `SPEC`), `FileModel` (plain lists, never QStandardItemModel) in `FileTable` (drops). Preview is debounced
   (`schedule`, 120 ms) and only shown files (the filter) are numbered and renamed. `_ask(kind)` for every question
   (tests: `window.answers`). `acts` holds the menu actions.

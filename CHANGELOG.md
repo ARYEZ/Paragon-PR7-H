@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.0
+
+The renamer now has the rest of Advanced Renamer:
+
+- **New Name** (it was Tags and Metadata) builds the whole name from tags:
+  - the file: `{original}`, `{ext}`, `{n}` / `{n:3}`, `{folder}`, `{folder2}`, `{size}`;
+  - dates, formatted as you like: `{taken:%Y-%m-%d}`, `{modified}`, `{created}`, `{today}`;
+  - music and photo tags, as before.
+  A tag's value never brings a character Windows refuses ("AC/DC" becomes "AC_DC").
+- **Trim**: characters off the start, the end or both; double spaces made single; a longest name.
+- **Renumber**: changes a number already in the name: which one (or every one), add or take away, zero padding.
+- **List**: new names from a list, one a line, typed in or from a text file.
+- **List Replace**: many replacements at once, one "find | replace with" a line (also from a text file).
+- **Set Dates**: a file's modified date (and, on Windows, its created date) from the photo's date taken, a date in its
+  name (IMG_20240131_142501 ...), its other date, or one you type; shift by minutes for a camera clock that was wrong.
+- **Set Attributes**: read-only and hidden (Windows), set or cleared.
+- **BATCH MODE**: Rename (as before), **Copy** or **Move**, into an **OUTPUT FOLDER**:
+  - The folder can be a pattern with New Name's tags, e.g. `D:\Photos\{taken:%Y}\{taken:%m}` or
+    `D:\Music\{artist}\{album}`.
+  - Folders are made as needed. A pattern without a drive is inside each file's own folder.
+  - A tag a file hasn't got leaves its folder out.
+- The list shows where each file goes (PATH) and the date it gets (MODIFIED), in orange, before anything is done.
+- Undo (Ctrl+Z) takes all of it back: it puts back moved files, old dates and attributes, and removes the folders the
+  batch made. For a copy batch, it deletes the copies, but keeps any copy changed since and says so.
+- Copy never changes the originals: dates and attributes go on the copies.
+
 ## 0.8.0
 
 - TAGS: PR7-L, the family's Mp3tag-style tag editor, is now a section of PR7-H, with every feature it had:

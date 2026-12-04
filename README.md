@@ -19,14 +19,20 @@ code).
   extension or both: **Replace** (all / first / last, case, regular expressions), **Remove** (characters by position,
   digits, spaces, illegal characters, brackets, punctuation), **Insert**, **New Case** (Title Case that leaves "it's"
   alone), **Add Number**, **TV Episode** (S01E01, 1x01, Season 1 Episode 1 ...; episodes per season), **Date and
-  Time** (modified, created, photo taken, today), **Tags and Metadata** (`{track:2} {artist} - {title}`, photo EXIF),
-  **Swap** ("Artist - Title" to "Title - Artist").
-- **Live preview**: the new names as you type, orange where they change; the **PROBLEM** column says why a name won't
+  Time** (modified, created, photo taken, today), **New Name** (the whole name from tags: `{track:2} {artist} -
+  {title}`, `{taken:%Y-%m-%d}`, `{folder}`, `{n:3}`, photo EXIF), **Trim**, **Renumber** (a number already in the
+  name), **List** (names from a list or a text file), **List Replace** (many "find | replace" at once), **Swap**
+  ("Artist - Title" to "Title - Artist"), **Set Dates** (modified / created date from the photo's date taken, a date in
+  the name, or one you type) and **Set Attributes** (read-only, hidden).
+- **Batch mode**: rename in place, or **Copy** / **Move** into an output folder that can be a pattern
+  (`D:\Photos\{taken:%Y}\{taken:%m}`, `D:\Music\{artist}\{album}`); folders are made as needed.
+- **Live preview**: the new names, folders and dates as you type, orange where they change; the **PROBLEM** column says why a name won't
   work (empty, characters Windows refuses, two files getting the same name, a file already there). Nothing is renamed
   while there's a problem.
 - **START BATCH** renames safely: swaps and chains work (a -> b while b -> a), nothing is ever overwritten, a file that
   fails stays as it was and the others carry on.
-- **Undo Batch** (Ctrl+Z), even after closing and opening PR7-H again; **Export Log** (TXT, CSV, JSON).
+- **Undo** (Ctrl+Z) puts back names, folders, dates and attributes and deletes a copy batch's copies, even after
+  closing and opening PR7-H again; **Export Log** (TXT, CSV, JSON).
 - **Files**: add files or folders (with subfolders, with the folders themselves), drop them from Explorer, filter by
   name or extension (`.mkv,.mp4`), sort by any column (numbering follows the list's order).
 - **Presets**: save the method list, load it again; **Import PyRenamer Presets** brings the original program's presets

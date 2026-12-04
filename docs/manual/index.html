@@ -151,7 +151,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
     <li><a href="#files">Adding files</a></li>
     <li><a href="#methods">Rename methods</a></li>
     <li><a href="#preview">Preview &amp; problems</a></li>
-    <li><a href="#batch">Start batch &amp; undo</a></li>
+    <li><a href="#batch">Batch mode &amp; undo</a></li>
     <li><a href="#presets">Presets</a></li>
     <li><a href="#media-setup">Media settings</a></li>
     <li><a href="#movies">Movies</a></li>
@@ -220,8 +220,9 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <h3>The renamer's parts</h3>
 <ul>
   <li><b>Toolbar</b> (top): <span class="chk">SUBFOLDERS</span>, <span class="chk">FOLDERS TOO</span>, the filter box, <span class="btn">UNDO</span> and <span class="btn go">START BATCH</span>.</li>
+  <li><b>Batch mode row</b> (under the toolbar): <b>BATCH MODE</b> (Rename, Copy or Move) and the <b>OUTPUT FOLDER</b> for Copy and Move, with <span class="btn">BROWSE…</span>. See <a href="#batch">Start batch</a>.</li>
   <li><b>Methods panel</b> (left): the rename methods, in order and numbered, each with a check box to switch it on or off. Under the list are ▲ ▼ (move up / down: up runs earlier), ✕ (remove) and <span class="btn">PRESETS</span>. The selected method's settings are underneath.</li>
-  <li><b>File list</b> (right): columns FILENAME, <span class="new">NEW FILENAME</span>, PATH, SIZE, MODIFIED and <span class="bad">PROBLEM</span>. Click a heading to sort by it.</li>
+  <li><b>File list</b> (right): columns FILENAME, <span class="new">NEW FILENAME</span>, PATH, SIZE, MODIFIED and <span class="bad">PROBLEM</span>. Click a heading to sort by it. PATH and MODIFIED turn <span class="new">orange</span> where a Copy / Move or Set Dates would change them.</li>
   <li><b>Status line</b> (bottom): what just happened ("Renamed 42 files", "3 problems"…).</li>
 </ul>
 <h3>Files Only (F11)</h3>
@@ -258,7 +259,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <h2>04 · Renamer</h2>
 <div class="title">Rename methods</div>
 <p>A new name is built by running the file's name through every <b>checked</b> method, <b>top to bottom</b>. The output of method 1 is the input of method 2, and so on. Add methods with <span class="menu">Methods › Add Method</span> or the <span class="btn">ADD METHOD</span> button. Reorder them with <kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>↓</kbd>. Untick a method to try the batch without it; ticking it again brings it back with its settings.</p>
-<div class="note"><b>Apply to</b>Every method has an <b>APPLY TO</b> setting: <b>name</b> (the default), <b>extension</b> or <b>both</b>. For example, New Case set to "extension" turns <code>.JPG</code> into <code>.jpg</code> and leaves the name alone.</div>
+<div class="note"><b>Apply to</b>Every method has an <b>APPLY TO</b> setting: <b>name</b> (the default), <b>extension</b> or <b>both</b>. For example, New Case set to "extension" turns <code>.JPG</code> into <code>.jpg</code> and leaves the name alone. Set Dates and Set Attributes have none: they change the file, not its name.</div>
 
 <div class="method"><h3><span class="n">01</span>REPLACE</h3>
 <p>Finds text and replaces it.</p>
@@ -271,7 +272,12 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="example"><span>My.Holiday.Video</span><span class="arrow">→</span><span class="to">My Holiday Video</span><span>find <code>.</code></span><span class="arrow"></span><span>replace with a space</span></div>
 </div>
 
-<div class="method"><h3><span class="n">02</span>REMOVE</h3>
+<div class="method"><h3><span class="n">02</span>LIST REPLACE</h3>
+<p>Many replacements in one method: one a line, <code>find | replace with</code>. They run in order, top to bottom. Leave the right side empty to delete the text. The text is taken as it is (no regular expressions). <span class="chk">CASE SENSITIVE</span> as in Replace. <span class="btn">FROM A TEXT FILE…</span> loads the lines from a <code>.txt</code>.</p>
+<div class="example"><span>Song_feat. Guest &amp; Band</span><span class="arrow">→</span><span class="to">Song ft. Guest and Band</span><span><code>_ | (space)</code>, <code>feat. | ft.</code>, <code>&amp; | and</code></span></div>
+</div>
+
+<div class="method"><h3><span class="n">03</span>REMOVE</h3>
 <p>Takes characters out, either by position or by kind.</p>
 <ul>
   <li><b>From position</b> (counted from 0: the first character is position 0) and <b>Number of characters</b>; <span class="chk">COUNT FROM THE END</span> counts from the right.</li>
@@ -280,17 +286,27 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="example"><span>IMG_20240501_123456</span><span class="arrow">→</span><span class="to">20240501_123456</span><span>position 0, 4 characters</span></div>
 </div>
 
-<div class="method"><h3><span class="n">03</span>INSERT</h3>
+<div class="method"><h3><span class="n">04</span>TRIM</h3>
+<p>Tidies the ends of a name.</p>
+<ul>
+  <li><b>Characters to trim</b> (space, dot, underscore and dash to start with) off <b>both ends</b>, <b>the start</b> or <b>the end</b>.</li>
+  <li><span class="chk">MAKE DOUBLE SPACES SINGLE</span>.</li>
+  <li><b>Longest name</b>: cuts a name off at that many characters (0: any length), for players and drives that can't take long names.</li>
+</ul>
+<div class="example"><span>_Holiday  2024_.</span><span class="arrow">→</span><span class="to">Holiday 2024</span></div>
+</div>
+
+<div class="method"><h3><span class="n">05</span>INSERT</h3>
 <p>Puts text in at a position: 0 is the start. <span class="chk">COUNT FROM THE END</span> counts from the right, so 0 is the end.</p>
 <div class="example"><span>Report</span><span class="arrow">→</span><span class="to">Report FINAL</span><span>text " FINAL", from the end, 0</span></div>
 </div>
 
-<div class="method"><h3><span class="n">04</span>NEW CASE</h3>
+<div class="method"><h3><span class="n">06</span>NEW CASE</h3>
 <p>lower case, UPPER CASE, <b>Title Case</b>, Sentence case (only the first letter capital) or sWAP cASE. Title Case capitalizes every word the way the original Paragon Publisher did: contractions stay right, so "it's" becomes "It's" and never "It'S".</p>
 <div class="example"><span>it's a long way down</span><span class="arrow">→</span><span class="to">It's A Long Way Down</span></div>
 </div>
 
-<div class="method"><h3><span class="n">05</span>ADD NUMBER</h3>
+<div class="method"><h3><span class="n">07</span>ADD NUMBER</h3>
 <p>Numbers the files in the order they appear in the list (sort the list first if you need a different order).</p>
 <ul>
   <li><b>Start at</b>, <b>Step</b>, <b>Digits</b> (zero padding: 3 gives 001).</li>
@@ -299,7 +315,17 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="example"><span>beach.jpg</span><span class="arrow">→</span><span class="to">001 - beach.jpg</span></div>
 </div>
 
-<div class="method"><h3><span class="n">06</span>TV EPISODE</h3>
+<div class="method"><h3><span class="n">08</span>RENUMBER</h3>
+<p>Changes a number that's already in the name, without touching the rest.</p>
+<ul>
+  <li><b>Which number</b>: 1 is the first number in the name, 2 the second… (<span class="chk">COUNT FROM THE END</span> to count from the right). 0 changes every number.</li>
+  <li><b>Add (or take away)</b>: 10 turns track 3 into track 13; −1 turns 01 into 00. A number never goes below 0.</li>
+  <li><b>Digits</b>: zero padding (0 keeps the number's own width).</li>
+</ul>
+<div class="example"><span>Episode 7 of 12</span><span class="arrow">→</span><span class="to">Episode 007 of 12</span><span>number 1, 3 digits</span></div>
+</div>
+
+<div class="method"><h3><span class="n">09</span>TV EPISODE</h3>
 <p>Gives files episode numbers in order.</p>
 <ul>
   <li><b>Show name</b> (optional), <b>Season</b>, <b>First episode</b>, <b>Episode step</b>.</li>
@@ -310,7 +336,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="example"><span>pilot.mkv</span><span class="arrow">→</span><span class="to">Firefly - S01E01 - pilot.mkv</span></div>
 </div>
 
-<div class="method"><h3><span class="n">07</span>DATE AND TIME</h3>
+<div class="method"><h3><span class="n">10</span>DATE AND TIME</h3>
 <p>Adds a date. The date can be the <b>file modified date</b>, the <b>file created date</b>, the <b>date taken</b> (a photo's EXIF; a photo without one uses its modified date, as Advanced Renamer does) or <b>today</b>.</p>
 <ul>
   <li><b>Format</b> (strftime): <code>%Y</code> year, <code>%m</code> month, <code>%d</code> day, <code>%H</code> hour, <code>%M</code> minute, <code>%S</code> second. A colon becomes a dash, because Windows refuses colons in names.</li>
@@ -319,20 +345,43 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <div class="example"><span>DSC0042.jpg</span><span class="arrow">→</span><span class="to">2024-05-01 DSC0042.jpg</span><span>date taken, <code>%Y-%m-%d</code></span></div>
 </div>
 
-<div class="method"><h3><span class="n">08</span>TAGS AND METADATA</h3>
-<p>Builds the name from a pattern of the file's own details.</p>
+<div class="method"><h3><span class="n">11</span>NEW NAME</h3>
+<p>Builds the whole name from a pattern of <b>tags</b> in braces. Anything outside braces is kept as typed. (Called Tags and Metadata before 0.9; presets that used it still load.)</p>
 <ul>
+  <li>The file: <code>{original}</code> (the name so far), <code>{ext}</code>, <code>{n}</code> (its number in the list; <code>{n:3}</code> gives 001), <code>{folder}</code> (the folder it's in), <code>{folder2}</code> (the one above that), <code>{size}</code>.</li>
+  <li>Dates: <code>{taken}</code> (a photo's date taken; without one, its modified date), <code>{modified}</code>, <code>{created}</code>, <code>{today}</code>. Give a format after a colon: <code>{taken:%Y-%m-%d %H.%M}</code> (<code>%Y</code> year, <code>%m</code> month, <code>%d</code> day, <code>%H</code> hour, <code>%M</code> minute, <code>%S</code> second).</li>
   <li>Music: <code>{artist}</code> <code>{title}</code> <code>{album}</code> <code>{albumartist}</code> <code>{track}</code> <code>{track:2}</code> (two digits) <code>{year}</code> <code>{genre}</code> <code>{composer}</code> <code>{discnumber}</code></li>
   <li>Photos: <code>{make}</code> <code>{model}</code> <code>{width}</code> <code>{height}</code></li>
-  <li>Any file: <code>{size}</code>, <code>{n}</code> (its number in the list), <code>{original}</code> (its current name).</li>
-  <li><b>When a tag is missing</b>: the fallback. <code>{original}</code> keeps the name it had.</li>
+  <li><b>When a tag is missing</b>: the pattern used instead, for files without that tag. <code>{original}</code> keeps the name it had.</li>
 </ul>
+<p>A tag's value never brings in a character Windows refuses: "AC/DC" becomes "AC_DC".</p>
 <div class="example"><span>track03.mp3</span><span class="arrow">→</span><span class="to">03 Money.mp3</span><span>pattern <code>{track:2} {title}</code></span></div>
+<div class="example"><span>DSC_4410.JPG</span><span class="arrow">→</span><span class="to">2024-03-09 10.15.02.JPG</span><span>pattern <code>{taken:%Y-%m-%d %H.%M.%S}</code></span></div>
 </div>
 
-<div class="method"><h3><span class="n">09</span>SWAP</h3>
+<div class="method"><h3><span class="n">12</span>LIST</h3>
+<p>New names from a list, one a line: the first line names the first file in the list, the second line the second, and so on. A blank line leaves that file's name as it is. Type the names in, or <span class="btn">FROM A TEXT FILE…</span> (a track list, an episode guide). Sort the file list first so the order matches.</p>
+<div class="example"><span>show.s01e01.mkv</span><span class="arrow">→</span><span class="to">Pilot.mkv</span><span>first line "Pilot"</span></div>
+</div>
+
+<div class="method"><h3><span class="n">13</span>SWAP</h3>
 <p>Swaps the parts on either side of a <b>separator</b>. <span class="chk">ONLY THE SELECTED FILES</span> swaps only the rows you've selected in the list. That is how the original Paragon Publisher did it, and it's handy when only some files have the parts the wrong way round.</p>
 <div class="example"><span>Money - Pink Floyd</span><span class="arrow">→</span><span class="to">Pink Floyd - Money</span><span>separator <code> - </code></span></div>
+</div>
+
+<div class="method"><h3><span class="n">14</span>SET DATES</h3>
+<p>Changes the file's <b>dates</b>, not its name (Advanced Renamer's Timestamp). The date comes from:</p>
+<ul>
+  <li>the <b>date taken</b> (a photo's EXIF; files without one are left alone);</li>
+  <li><b>a date in the file's name</b>: <code>IMG_20240131_142501</code>, <code>2024-01-31 14.25</code>, <code>VID-20240131-WA0003</code>…;</li>
+  <li>the file's <b>modified</b> or <b>created</b> date (to copy one onto the other);</li>
+  <li><b>this date</b>: one you type as <code>YYYY-MM-DD HH:MM</code>.</li>
+</ul>
+<p><b>Shift by minutes</b> corrects a camera whose clock was wrong: −60 takes an hour off. <span class="chk">SET THE MODIFIED DATE</span> and <span class="chk">SET THE CREATED DATE</span> (Windows) choose which dates change. The MODIFIED column shows the new date in <span class="new">orange</span>. Undo puts the old dates back.</p>
+</div>
+
+<div class="method"><h3><span class="n">15</span>SET ATTRIBUTES</h3>
+<p>Sets or clears <b>read-only</b> and <b>hidden</b> (Windows), or leaves them as they are. A read-only file still gets its new name and dates. Undo puts the attributes back.</p>
 </div>
 </section>
 
@@ -340,7 +389,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <section class="chapter" id="preview">
 <h2>05 · Renamer</h2>
 <div class="title">Preview &amp; problems</div>
-<p>The <span class="new">NEW FILENAME</span> column updates as you type, a moment after you stop, so a long list stays smooth. A name that would change is shown in <span class="new">orange</span>. Nothing is renamed until you press <span class="btn go">START BATCH</span>.</p>
+<p>The <span class="new">NEW FILENAME</span> column updates as you type, a moment after you stop, so a long list stays smooth. A name that would change is shown in <span class="new">orange</span>, and so is the PATH a Copy or Move puts the file in and the MODIFIED date Set Dates gives it. Nothing is done until you press <span class="btn go">START BATCH</span>.</p>
 <p>The <span class="bad">PROBLEM</span> column lists anything that would make Windows refuse a name or lose a file. <b>While any new name has a problem, the batch won't start.</b></p>
 <div class="table-wrap"><table>
 <tr><th>Problem</th><th>Why it's refused</th></tr>
@@ -349,7 +398,9 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <tr><td class="bad">Ends with a dot or space</td><td>Windows silently drops a trailing dot or space, which would give a different name than the one you saw.</td></tr>
 <tr><td class="bad">Reserved name</td><td>CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are device names in Windows.</td></tr>
 <tr><td class="bad">Duplicate</td><td>Two files would get the same name. Windows doesn't care about case, so "A.txt" and "a.txt" count as the same.</td></tr>
-<tr><td class="bad">Already exists</td><td>A file outside the batch already has that name, or a file in the batch keeps that name.</td></tr>
+<tr><td class="bad">Already exists</td><td>A file outside the batch already has that name, or a file in the batch keeps that name. A copy never replaces a file that's already in the output folder.</td></tr>
+<tr><td class="bad">The folder "…"</td><td>A folder in the output folder pattern has a name Windows refuses (a <code>?</code>, say).</td></tr>
+<tr><td class="bad">A folder can't go inside itself</td><td>Moving or copying a folder into a folder inside it.</td></tr>
 </table></div>
 <p>Names that swap with each other or move along a chain ("1→2, 2→3") are fine. PR7-H moves them through a temporary name, so nothing is ever overwritten.</p>
 </section>
@@ -357,13 +408,29 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <!-- 6 -->
 <section class="chapter" id="batch">
 <h2>06 · Renamer</h2>
-<div class="title">Start batch, undo, log</div>
+<div class="title">Batch mode, start batch, undo, log</div>
+<h3>BATCH MODE: Rename, Copy or Move</h3>
+<p>As in Advanced Renamer, a batch can do three things with the files:</p>
+<ul>
+  <li><b>RENAME</b> (the usual): the files keep their folders and get their new names.</li>
+  <li><b>COPY</b>: the originals stay exactly as they were. Copies with the new names go into the <b>OUTPUT FOLDER</b>; Set Dates and Set Attributes change the copies.</li>
+  <li><b>MOVE</b>: the files go into the output folder with their new names.</li>
+</ul>
+<p>The output folder can be a <b>pattern</b> with New Name's tags, so a batch can sort as it goes. Folders are made as they're needed.</p>
+<ul>
+  <li><code>D:\Photos\{taken:%Y}\{taken:%m}</code>: photos into year and month folders.</li>
+  <li><code>D:\Music\{albumartist}\{year} - {album}</code>: an album into its artist's folder.</li>
+  <li><code>Sorted\{ext}</code>: no drive, so the folder is made inside each file's own folder.</li>
+  <li>Empty: each file's own folder (Copy then needs a new name).</li>
+</ul>
+<p>A tag a file hasn't got leaves that folder out, so no empty "-" folders appear. BATCH MODE and OUTPUT FOLDER are remembered.</p>
+<figure><img src="img/batch_modes.webp" alt="The renamer in Move mode: an output folder pattern by year and month, photos getting dated names, their new folders and dates in orange" loading="lazy"><figcaption>MOVE into <code>Photos\{taken:%Y}\{taken:%m}</code>: the photos get their date taken as their name and their modified date, and the PATH column shows the year and month folder each one goes to.</figcaption></figure>
 <h3>START BATCH</h3>
-<p><span class="btn go">START BATCH</span> or <kbd>Ctrl</kbd>+<kbd>R</kbd> renames every shown file whose name changes. PR7-H never overwrites a file. If a single file can't be renamed (it's open in another program, say), that file is put back as it was and listed afterwards. The rest of the batch still goes through.</p>
+<p><span class="btn go">START BATCH</span> or <kbd>Ctrl</kbd>+<kbd>R</kbd> does the batch to every shown file that changes (its name, its folder, its dates or attributes). PR7-H asks first and says what it will do. PR7-H never overwrites a file. If a single file can't be renamed (it's open in another program, say), that file is put back as it was and listed afterwards. The rest of the batch still goes through.</p>
 <h3>UNDO: one for the whole window</h3>
 <p><span class="btn">UNDO</span>, <span class="menu">Batch › Undo</span> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back <b>the last thing you did, wherever you did it</b>:</p>
 <ul>
-  <li>a rename batch in the renamer;</li>
+  <li>a batch in the renamer: names and folders back as they were, old dates and attributes back, the folders it made removed. A <b>copy</b> batch's copies are deleted, except a copy you've changed since, which is kept and listed;</li>
   <li>a media rename: movies to "Title (Year)", TV episodes, Tag → Filename;</li>
   <li>a tag save in TAGS or MUSIC, including actions, converters, MusicBrainz and Discogs writes and cover changes. The whole tag comes back, as it was.</li>
 </ul>
