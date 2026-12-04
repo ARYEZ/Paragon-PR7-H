@@ -10,10 +10,10 @@ from datetime import datetime
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFont, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QStyledItemDelegate, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
                                QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
-                               QSpinBox, QSplitter, QStackedWidget, QStatusBar, QTableView, QVBoxLayout, QWidget)
+                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QPushButton, QSpinBox, QSplitter, QStackedWidget, QStatusBar, QTableView, QVBoxLayout, QWidget)
 
 from . import __version__, finish, rename, settings, theme
 from .files import FileItem, human_size, natural_key, scan
@@ -53,7 +53,8 @@ def field_label(text: str) -> QLabel:
 
 
 # ------------------------------------------------------------------------------------------- method settings
-# Each method's settings as (field, label, kind[, choices]): "text", "int", "check" or "choice" {value: label}.
+# Each method's settings as (field, label, kind[, choices]): "text", "int", "check", "choice" {value: label} or
+# "lines" (a box of lines, with FROM A TEXT FILE…).
 SPEC: dict[str, list[tuple]] = {
     "replace": [("find", "Text to find", "text"), ("replace", "Replace with", "text"),
                 ("occurrence", "Occurrence", "choice", {"all": "All", "first": "First", "last": "Last"}),
@@ -76,12 +77,32 @@ SPEC: dict[str, list[tuple]] = {
     "datetime": [("source", "Date", "choice", rename.DATE_SOURCES), ("format", "Format (strftime)", "text"),
                  ("position", "Where", "choice", {k: v for k, v in rename.POSITIONS.items()}),
                  ("separator", "Separator", "text")],
-    "metadata": [("template", "Pattern", "text"), ("fallback", "When a tag is missing", "text")],
+    "metadata": [("template", "New name", "text"), ("fallback", "When a tag is missing", "text")],
+    "trim": [("chars", "Characters to trim", "text"), ("where", "From", "choice", rename.TRIM_WHERE),
+             ("collapse", "Make double spaces single", "check"), ("max_length", "Longest name (0: any)", "int")],
+    "renumber": [("which", "Which number (0: every one)", "int"), ("from_end", "Count from the end", "check"),
+                 ("change", "Add (or take away)", "int"), ("padding", "Digits (zero padded; 0: as it is)", "int")],
+    "list": [("names", "New names, one a line", "lines")],
+    "list_replace": [("pairs", "One a line:  find | replace with", "lines"),
+                     ("case_sensitive", "Case sensitive", "check")],
+    "timestamp": [("source", "Date", "choice", rename.TIME_SOURCES), ("custom", "This date (YYYY-MM-DD HH:MM)", "text"),
+                  ("shift_minutes", "Shift by minutes (-60: an hour earlier)", "int"),
+                  ("set_modified", "Set the modified date", "check"),
+                  ("set_created", "Set the created date (Windows)", "check")],
+    "attributes": [("read_only", "Read-only", "choice", rename.ATTR_CHOICES),
+                   ("hidden", "Hidden (Windows)", "choice", rename.ATTR_CHOICES)],
     "swap": [("delimiter", "Separator", "text"), ("only_selected", "Only the selected files", "check")],
 }
 HINTS = {
-    "metadata": "Tags: {artist} {title} {album} {albumartist} {track} {track:2} {year} {genre} {composer} "
-                "{discnumber} {n} {original}; photos: {model} {make} {width} {height}; any: {size}",
+    "metadata": "Any of: {original} {ext} {n} {n:3} {folder} {folder2} {size}; dates {taken} {modified} {created} "
+                "{today}, formatted {taken:%Y-%m-%d}; music {artist} {title} {album} {albumartist} {track:2} {year} "
+                "{genre} {composer} {discnumber}; photos {model} {make} {width} {height}",
+    "trim": "Takes these characters off the ends; a longest name cuts the rest off",
+    "renumber": "Changes a number already in the name: “Episode 7” with 2 digits becomes “Episode 07”",
+    "list": "The first line names the first file in the list, and so on; a blank line leaves that file's name",
+    "list_replace": "Every line is a Replace; “ - | _” turns “ - ” into “_”. Text, not regular expressions",
+    "timestamp": "Changes the file's dates, not its name. Batch > Undo puts the old dates back",
+    "attributes": "Changes the file's attributes, not its name. Batch > Undo puts them back",
     "datetime": "%Y year, %m month, %d day, %H hour, %M minute, %S second (a colon becomes a dash)",
     "replace": "With regular expressions, \\1 in the replacement is the first group",
     "swap": "“Artist - Title” becomes “Title - Artist”",
@@ -91,9 +112,10 @@ HINTS = {
 class MethodEditor(QWidget):
     """The selected method's settings; every change goes straight into the method and calls `changed`."""
 
-    def __init__(self, changed, parent=None):
+    def __init__(self, changed, parent=None, ask=None):
         super().__init__(parent)
         self.changed = changed
+        self.ask = ask or (lambda *a: None)          # the window's _ask, for FROM A TEXT FILE…
         self.method: rename.Method | None = None
         self.inputs: dict[str, QWidget] = {}
         self.lay = QVBoxLayout(self)
@@ -136,6 +158,8 @@ class MethodEditor(QWidget):
                 form.addRow(w)
             else:
                 form.addRow(field_label(label), w)
+        if isinstance(m, rename.FILE_METHODS):
+            return                                   # they change the file, not its name: nothing to apply to
         apply = QComboBox()
         for k, v in rename.APPLY_LABELS.items():
             apply.addItem(v, k)
@@ -155,6 +179,18 @@ class MethodEditor(QWidget):
             w.setRange(-99999, 99999)
             w.setValue(int(value))
             w.valueChanged.connect(lambda v: self._set(name, int(v)))
+        elif kind == "lines":
+            w = QWidget()
+            col = QVBoxLayout(w)
+            col.setContentsMargins(0, 0, 0, 0)
+            box = QPlainTextEdit(str(value))
+            box.setMinimumHeight(140)
+            box.textChanged.connect(lambda b=box: self._set(name, b.toPlainText()))
+            load = QPushButton("FROM A TEXT FILE…")
+            load.clicked.connect(lambda _c=False, b=box: self._load_lines(b))
+            col.addWidget(box)
+            col.addWidget(load, 0, Qt.AlignmentFlag.AlignLeft)
+            w.box = box
         elif kind == "check":
             w = QCheckBox(label)
             w.setChecked(bool(value))
@@ -167,6 +203,16 @@ class MethodEditor(QWidget):
             w.setCurrentIndex(keys.index(value) if value in keys else 0)
             w.currentIndexChanged.connect(lambda _i, w=w: self._set(name, w.currentData()))
         return w
+
+    def _load_lines(self, box: QPlainTextEdit):
+        path = self.ask("text_file")
+        if not path:
+            return
+        try:
+            with open(path, encoding="utf-8-sig", errors="replace") as f:
+                box.setPlainText(f.read().rstrip("\n"))
+        except OSError as e:
+            self.ask("error", f"Couldn't read {os.path.basename(path)}: {e.strerror or e}")
 
     def _set(self, name, value):
         if self.method is not None:
@@ -186,17 +232,30 @@ class FileModel(QAbstractTableModel):
         self.items: list[FileItem] = []
         self.names: list[str] = []
         self.problems: list[str | None] = []
+        self.steps: list[rename.Step] = []           # where each file goes, its new dates (Copy / Move, Set Dates)
 
-    def set_rows(self, items, names, problems):
+    def set_rows(self, items, names, problems, steps=None):
+        steps = steps or []
         same = len(items) == len(self.items)
         if same:
-            self.items, self.names, self.problems = items, names, problems
+            self.items, self.names, self.problems, self.steps = items, names, problems, steps
             if items:
                 self.dataChanged.emit(self.index(0, 0), self.index(len(items) - 1, len(COLUMNS) - 1))
         else:
             self.beginResetModel()
-            self.items, self.names, self.problems = items, names, problems
+            self.items, self.names, self.problems, self.steps = items, names, problems, steps
             self.endResetModel()
+
+    def new_folder(self, r: int) -> str | None:
+        """The folder a Copy / Move puts row r in, when that isn't where it is."""
+        if r < len(self.steps):
+            folder = os.path.dirname(self.steps[r].target)
+            if os.path.normcase(os.path.normpath(folder)) != os.path.normcase(os.path.normpath(self.items[r].folder)):
+                return folder
+        return None
+
+    def new_date(self, r: int) -> datetime | None:
+        return self.steps[r].times.get("modified") if r < len(self.steps) else None
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.items)
@@ -222,18 +281,18 @@ class FileModel(QAbstractTableModel):
             if c == 1:
                 return new
             if c == 2:
-                return it.folder
+                return self.new_folder(r) or it.folder
             if c == 3:
                 return "" if it.is_dir else human_size(it.metadata.get("size", 0))
             if c == 4:
-                d = it.metadata.get("modified_date")
+                d = self.new_date(r) or it.metadata.get("modified_date")
                 return d.strftime("%Y-%m-%d %H:%M") if isinstance(d, datetime) else ""
             if c == 5:
                 return prob or ""
         if role == Qt.ItemDataRole.ForegroundRole:
             if c == 5 or (c == 1 and prob):
                 return QColor(theme.METER_RED)
-            if c == 1 and new != it.name:
+            if (c == 1 and new != it.name) or (c == 2 and self.new_folder(r)) or (c == 4 and self.new_date(r)):
                 return QColor(theme.LED_ORANGE)
             if c in (2, 3, 4):
                 return QColor(theme.TEXT_DIM)
@@ -242,10 +301,25 @@ class FileModel(QAbstractTableModel):
             f.setWeight(QFont.Weight.DemiBold)
             return f
         if role == Qt.ItemDataRole.ToolTipRole:
-            return prob or it.path
+            if prob:
+                return prob
+            if c == 2 and self.new_folder(r):
+                return f"Now in {it.folder}"
+            if c == 4 and self.new_date(r):
+                d = it.metadata.get("modified_date")
+                return f"Now {d.strftime('%Y-%m-%d %H:%M')}" if isinstance(d, datetime) else None
+            return it.path
         if role == Qt.ItemDataRole.TextAlignmentRole and c == 3:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return None
+
+
+class ElideStart(QStyledItemDelegate):
+    """A folder too long for its column loses its start, not its end: the end is where a Copy / Move puts it."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        option.textElideMode = Qt.TextElideMode.ElideLeft
 
 
 class FileTable(QTableView):
@@ -375,6 +449,35 @@ class MainWindow(QMainWindow):
         bar.addWidget(self.start_btn)
         bl.addLayout(bar)
 
+        # Advanced Renamer's batch mode: rename in place, or copy / move into an output folder (a pattern: the tags of
+        # New Name make folders, e.g. D:\Photos\{taken:%Y}\{taken:%m})
+        mode_row = QHBoxLayout()
+        mode_row.setSpacing(6)
+        mode_row.addWidget(field_label("Batch mode"))
+        self.mode = QComboBox()
+        for k, v in rename.MODES.items():
+            self.mode.addItem(v.upper(), k)
+        saved = settings.get("batch_mode", "rename")
+        self.mode.setCurrentIndex(max(0, list(rename.MODES).index(saved) if saved in rename.MODES else 0))
+        self.mode.setToolTip("Rename the files where they are, or copy or move them (with their new names) "
+                             "into the output folder")
+        self.mode.currentIndexChanged.connect(self._mode_changed)
+        mode_row.addWidget(self.mode)
+        mode_row.addSpacing(10)
+        self.output_label = field_label("Output folder")
+        mode_row.addWidget(self.output_label)
+        self.output = QLineEdit(settings.get("output_folder", ""))
+        self.output.setPlaceholderText("A folder, or a pattern like D:\\Music\\{artist}\\{album} "
+                                       "(empty: each file's own folder; no drive: inside it)")
+        self.output.setClearButtonEnabled(True)
+        self.output.textChanged.connect(lambda t: (settings.set("output_folder", t), self.schedule()))
+        mode_row.addWidget(self.output, 1)
+        self.browse_btn = QPushButton("BROWSE…")
+        self.browse_btn.clicked.connect(self.choose_output)
+        mode_row.addWidget(self.browse_btn)
+        bl.addLayout(mode_row)
+        self._mode_changed()
+
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setChildrenCollapsible(False)
         bl.addWidget(split, 1)
@@ -427,7 +530,7 @@ class MainWindow(QMainWindow):
         line.setStyleSheet(f"background: {theme.PANEL_EDGE};")
         line.setObjectName("gap")
         ll.addWidget(line)
-        self.editor = MethodEditor(self._method_edited)
+        self.editor = MethodEditor(self._method_edited, ask=self._ask)
         ll.addWidget(self.editor, 3)
         left.setMinimumWidth(340)
         split.addWidget(left)
@@ -442,6 +545,8 @@ class MainWindow(QMainWindow):
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
+        self.path_delegate = ElideStart(self.table)
+        self.table.setItemDelegateForColumn(2, self.path_delegate)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(26)
         hh = self.table.horizontalHeader()
@@ -708,6 +813,11 @@ class MainWindow(QMainWindow):
         if kind == "choose":
             text, ok = QInputDialog.getItem(self, args[0], args[1], args[2], 0, False)
             return text if ok else None
+        if kind == "text_file":
+            path, _ = QFileDialog.getOpenFileName(self, "Lines From a Text File", last, "Text (*.txt *.csv);;All files (*)")
+            return path or None
+        if kind == "output_folder":
+            return QFileDialog.getExistingDirectory(self, "Output Folder", last) or None
         if kind == "json_file":
             path, _ = QFileDialog.getOpenFileName(self, args[0], last, "JSON (*.json)")
             return path or None
@@ -886,6 +996,22 @@ class MainWindow(QMainWindow):
             self.method_list.blockSignals(False)
         self.schedule()
 
+    # ---------------------------------------------------------------- batch mode
+    def batch_mode(self) -> str:
+        return self.mode.currentData() or "rename"
+
+    def _mode_changed(self, _i=None):
+        mode = self.batch_mode()
+        settings.set("batch_mode", mode)
+        for w in (self.output_label, self.output, self.browse_btn):
+            w.setEnabled(mode != "rename")           # Rename leaves files where they are
+        self.schedule()
+
+    def choose_output(self):
+        folder = self._ask("output_folder")
+        if folder:
+            self.output.setText(os.path.normpath(folder))
+
     # ---------------------------------------------------------------- preview
     def schedule(self):
         self._preview_timer.start()
@@ -898,16 +1024,22 @@ class MainWindow(QMainWindow):
         if any(isinstance(m, rename.Swap) and m.only_selected for m in self.methods):
             current = {id(self.model.items[r]) for r in self._selected_rows() if r < len(self.model.items)}
             selected = {i for i, it in enumerate(items) if id(it) in current}
-        names = rename.preview(items, self.methods, selected)
-        probs = rename.problems(items, names)
-        self.model.set_rows(items, names, probs)
-        changing = sum(1 for it, n in zip(items, names) if n != it.name)
+        mode = self.batch_mode()
+        steps = rename.plan(items, self.methods, mode, self.output.text().strip(), selected)
+        names = [st.name for st in steps]
+        probs = rename.check(steps, mode)
+        self.model.set_rows(items, names, probs, steps)
+        changing = sum(1 for st in steps if st.moves or st.changes_file)
+        placed = sum(1 for st in steps if st.moves)
+        touched = sum(1 for st in steps if st.changes_file)
         bad = sum(1 for p in probs if p)
         hidden = len(self.items) - len(items)
         text = f"{len(items)} item{'s' if len(items) != 1 else ''}"
         if hidden:
             text += f" shown ({hidden} filtered out)"
-        text += f"  ·  {changing} to rename"
+        text += f"  ·  {placed} to {mode}"
+        if touched:
+            text += f"  ·  {touched} with new dates or attributes"
         if bad:
             text += f"  ·  {bad} with problems"
         if getattr(self, "current_section", "renamer") == "renamer":
@@ -924,33 +1056,58 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- the batch
     def start_batch(self):
         self.refresh()
-        items, names, probs = self.model.items, self.model.names, self.model.problems
-        pairs = [(it.path, os.path.join(it.folder, n)) for it, n in zip(items, names) if n != it.name]
-        if not pairs:
-            self.status("Nothing to rename")
+        mode = self.batch_mode()
+        items, probs = self.model.items, self.model.problems
+        steps = [st for st in self.model.steps if st.moves or st.changes_file]
+        if not steps:
+            self.status("Nothing to do")
             return None
         if any(probs):
-            self._ask("error", "Some new names have problems (the PROBLEM column says why). Nothing was renamed.")
+            self._ask("error", "Some new names have problems (the PROBLEM column says why). Nothing was done.")
             return None
+        placed = sum(1 for st in steps if st.moves)
+        touched = sum(1 for st in steps if st.changes_file)
+        s = lambda n: "s" if n != 1 else ""  # noqa: E731
+        lines = []
+        if placed:
+            verb = {"copy": "Copy", "move": "Move"}.get(mode, "Rename")
+            where = {"copy": " into the output folder", "move": " into the output folder"}.get(mode, "")
+            if mode != "rename" and not self.output.text().strip():
+                where = ""
+            lines.append(f"{verb} {placed} item{s(placed)}{where}?")
+        if touched:
+            what = "the copies" if mode == "copy" else f"{touched} item{s(touched)}"
+            lines.append(f"{'Then change' if placed else 'Change'} the dates or attributes of {what}"
+                         f"{'.' if placed else '?'}")
         hidden = len(self.items) - len(items)
-        note = f"\n\n{hidden} filtered-out item{'s are' if hidden != 1 else ' is'} left as they are." if hidden else ""
-        if not self._ask("confirm", f"Rename {len(pairs)} item{'s' if len(pairs) != 1 else ''}?{note}\n\n"
-                                    "Batch > Undo (Ctrl+Z) puts them back."):
+        if hidden:
+            lines.append(f"\n{hidden} filtered-out item{'s are' if hidden != 1 else ' is'} left as they are.")
+        lines.append("\nBatch > Undo (Ctrl+Z) " + ("deletes the copies again." if mode == "copy" and placed
+                                                   else "puts them back."))
+        if not self._ask("confirm", "\n".join(lines)):
             return None
-        by_path = {it.path: it for it in items}
-        batch = self._run(lambda progress: rename.run(pairs, progress))
+        batch = self._run(lambda progress: rename.execute(steps, mode, progress))
+        self._after_batch(batch, mode)
+        self._report(batch, {"copy": "Copied", "move": "Moved"}.get(mode, "Renamed"))
+        return batch
+
+    def _after_batch(self, batch: rename.Batch, mode: str):
+        """The list follows renamed and moved files (copies leave the originals where they are); dates and attributes
+        changed are read again; the batch goes into the history for Undo."""
+        by_path = {os.path.normcase(it.path): it for it in self.items}
         for old, new in batch.renamed:
-            it = by_path.get(old)
+            it = by_path.get(os.path.normcase(old))
             if it is not None:
                 it.moved_to(new)
+        if batch.changed:
+            for it in self.items:
+                it.forget_metadata()
         self.history.add(batch)
-        if batch.renamed:
+        if batch.did_something:
             self.undo_order.append("batch")
         self.last_batch = batch
         self.files_moved(batch.renamed)
         self.refresh()
-        self._report(batch, "Renamed")
-        return batch
 
     # ---------------------------------------------------------------- music (the renamer's Tags menu and MUSIC)
     def renamer_audio(self) -> list[str]:
@@ -1002,7 +1159,7 @@ class MainWindow(QMainWindow):
             if it is not None:
                 it.moved_to(new)
         self.history.add(batch)
-        if batch.renamed:
+        if batch.did_something:
             self.undo_order.append("batch")
         self.last_batch = batch
         self.files_moved(batch.renamed)
@@ -1087,14 +1244,18 @@ class MainWindow(QMainWindow):
             return None
         back = self._run(lambda progress: rename.undo(batch, progress))
         self.history.save()
-        by_path = {os.path.normcase(it.path): it for it in self.items}
-        for now, original in back.renamed:
-            it = by_path.get(os.path.normcase(now))
-            if it is not None:
-                it.moved_to(original)
-        self.files_moved(back.renamed)
+        if batch.mode != "copy":                     # a copy's undo deletes the copies: the originals never moved
+            by_path = {os.path.normcase(it.path): it for it in self.items}
+            for now, original in back.renamed:
+                it = by_path.get(os.path.normcase(now))
+                if it is not None:
+                    it.moved_to(original)
+            self.files_moved(back.renamed)
+        if batch.changed:
+            for it in self.items:
+                it.forget_metadata()
         self.refresh()
-        self._report(back, "Put back")
+        self._report(back, "Deleted the copies of" if batch.mode == "copy" else "Put back")
         return back
 
     def _run(self, work):
@@ -1113,13 +1274,15 @@ class MainWindow(QMainWindow):
             self.progress.hide()
 
     def _report(self, batch: rename.Batch, verb: str):
-        n = len(batch.renamed)
+        n = len(batch.copied if batch.mode == "copy" and verb == "Copied" else batch.renamed)
         text = f"{verb} {n} item{'s' if n != 1 else ''}"
+        if batch.changed:
+            text += f"; new dates or attributes on {len(batch.changed)}"
         self.status(text)
         if batch.errors:
             lines = "\n".join(f"{os.path.basename(p)}: {why}" for p, why in batch.errors[:12])
             more = f"\n… and {len(batch.errors) - 12} more" if len(batch.errors) > 12 else ""
-            self._ask("error", f"{text}. These couldn’t be renamed:\n\n{lines}{more}")
+            self._ask("error", f"{text}. These couldn’t be done:\n\n{lines}{more}")
 
     def export_log(self):
         if not self.history.batches:

@@ -224,3 +224,13 @@ def test_export_log_lists_copies_and_changes(tmp_path):
     r.export_log([c, d], str(tmp_path / "log.csv"))
     text = (tmp_path / "log.csv").read_text()
     assert "copied" in text and "changed" in text
+
+
+def test_copy_never_changes_the_original(tmp_path):
+    f = item(tmp_path / "a.txt")
+    before = os.stat(f.path).st_mtime
+    stamp = r.Timestamp(source="custom", custom="2001-01-01")
+    assert r.plan([f], [stamp], "copy", "")[0].changes_file is False          # no copy made: nothing planned
+    forced = r.Step(f, f.path, times={"modified": datetime(2001, 1, 1)})      # even a hand-made step
+    batch = r.execute([forced], "copy")
+    assert os.stat(f.path).st_mtime == before and not batch.did_something

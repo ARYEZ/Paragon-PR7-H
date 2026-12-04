@@ -85,7 +85,7 @@ def test_problems_stop_the_batch(window, folder):
     assert not window.start_btn.isEnabled()
     errors = []
     window.answers["error"] = errors.append
-    assert window.start_batch() is None and errors and "Nothing was renamed" in errors[0]
+    assert window.start_batch() is None and errors and "Nothing was done" in errors[0]
 
 
 def test_the_method_list(window):

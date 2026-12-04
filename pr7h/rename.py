@@ -835,6 +835,8 @@ def plan(items: list[FileItem], methods: list[Method], mode: str = "rename", fol
                             st.times[which] = dt
             elif isinstance(m, Attributes):
                 st.attrs.update(m.wanted())
+        if mode == "copy" and not st.moves:
+            st.times, st.attrs = {}, {}            # no copy is made: Copy never changes the original
         _drop_unchanged(st)
         out.append(st)
     return out
@@ -1072,6 +1074,8 @@ def execute(steps: list[Step], mode: str = "rename", progress=None) -> Batch:
     for st in steps:
         if not st.changes_file or _key(st.item.path) in failed:
             continue
+        if mode == "copy" and _key(st.item.path) not in done:
+            continue                                              # never the original: its copy failed or wasn't made
         path = done.get(_key(st.item.path), st.item.path)
         try:
             have_t, have_a = get_times(path), get_attrs(path)

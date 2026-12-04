@@ -71,6 +71,32 @@ w.set_finish("aurora")
 shot(w, "main_window_aurora")
 w.set_finish("obsidian")
 
+# stage 9: photos given dated names and moved into year / month folders, their dates set from the camera
+import sample_files  # noqa: E402
+from pr7h import rename as _rename  # noqa: E402
+cam = work / "Camera import"
+cam.mkdir()
+for i, day in enumerate(["2024:03:09 10:15:02", "2024:03:09 10:16:40", "2024:04:21 18:02:11", "2024:04:21 18:05:57",
+                         "2024:06:02 07:44:30", "2024:07:14 21:12:09"]):
+    sample_files.jpeg(cam / f"DSC_{4410 + i * 3}.JPG", taken=day, model="Paragon X1")
+for m in list(w.methods):
+    w.methods.remove(m)
+w.items.clear()
+w.filter.setText("")
+w.open_paths([str(cam)])
+nn = w.add_method("metadata")
+nn.template = "{taken:%Y-%m-%d %H.%M.%S} {model}"
+w.add_method("case").case = "lower"
+w.methods[-1].apply_to = "ext"
+w.add_method("timestamp")
+w.mode.setCurrentIndex(list(_rename.MODES).index("move"))
+w.output.setText(str(work / "Photos" / "{taken:%Y}" / "{taken:%m}"))
+w.methods_changed(select=2)
+w.refresh()
+shot(w, "batch_modes")
+w.mode.setCurrentIndex(0)
+w.output.setText("")
+
 # MOVIES: a stand-in library (made-up titles, home-made posters), and the editor with recorded TMDB answers
 sys.path.insert(0, str(ROOT / "tests"))
 from PIL import Image, ImageDraw  # noqa: E402
