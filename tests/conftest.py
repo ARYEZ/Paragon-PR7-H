@@ -42,6 +42,27 @@ def own_data(tmp_path, monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def free_windows():
+    """After each test, every window and dialog it left is closed and really deleted. deleteLater() alone waits for an
+    event loop pytest never runs, so they piled up (57,000 widgets by the end), and every finish switch restyled all
+    of them: minutes on CI's Windows runner once each window carried the TAGS section. Work still on the thread pool
+    finishes first, so nothing answers into a deleted widget."""
+    yield
+    from PySide6.QtCore import QCoreApplication, QEvent, QThreadPool
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if app is None:
+        return
+    QThreadPool.globalInstance().waitForDone(15000)
+    app.processEvents()
+    for w in app.topLevelWidgets():
+        w.close()
+        w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+
+
 @pytest.fixture
 def clean_settings(qapp):
     from PySide6.QtCore import QSettings
