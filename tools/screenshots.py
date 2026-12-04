@@ -70,4 +70,56 @@ shot(w, "main_window")
 w.set_finish("aurora")
 shot(w, "main_window_aurora")
 w.set_finish("obsidian")
+
+# MOVIES: a stand-in library (made-up titles, home-made posters), and the editor with recorded TMDB answers
+sys.path.insert(0, str(ROOT / "tests"))
+from PIL import Image, ImageDraw  # noqa: E402
+from pr7h import keys, media_ui, nfo, scrapers  # noqa: E402
+import tmdb_fake  # noqa: E402
+
+lib = work / "Movies"
+films = [("Glass Harbour", 2019, (120, 20, 40)), ("The Last Signal", 2021, (40, 30, 70)),
+         ("Northbound", 2016, (20, 60, 70)), ("Paper Moons", 2012, (90, 60, 20)), ("Quiet Engines", 2023, (60, 20, 60))]
+for i, (title, year, col) in enumerate(films):
+    d = lib / f"{title} ({year})"
+    d.mkdir(parents=True)
+    (d / f"{title}.mkv").write_text("x")
+    if i != 3:
+        img = Image.new("RGB", (500, 750), col)
+        dr = ImageDraw.Draw(img)
+        for k in range(0, 750, 6):
+            dr.line([(0, k), (500, k)], fill=tuple(min(255, c + k // 8) for c in col))
+        img.save(d / "poster.jpg")
+        Image.new("RGB", (1280, 720), tuple(c // 2 for c in col)).save(d / "fanart.jpg")
+        nfo.write(str(d / f"{title}.nfo"), nfo.movie_nfo({
+            "id": 1000 + i, "title": title, "year": str(year), "runtime": 96 + i * 7, "vote_average": 6.8 + i / 5,
+            "genres": [["Drama", "Mystery"], ["Science Fiction", "Thriller"], ["Adventure"], ["Romance"],
+                       ["Action", "Science Fiction"]][i],
+            "overview": "A stand-in plot for the screenshot: a harbour town, a signal nobody can trace, and a "
+                        "lighthouse keeper who knows more than she says."}))
+media_ui.set_library_folders("movie", [str(lib)])
+keys.STORE = "settings"
+keys.put("tmdb", "screenshot")
+scrapers.fetch = tmdb_fake.FakeWeb()
+w.show_section("movies")
+settle(1.0)
+w.movies.table.selectRow(0)
+shot(w, "movies")
+w.movies.table.selectRow(3)
+
+
+def editor(dlg):
+    dlg.resize(1360, 860)
+    dlg.show()
+    settle(1.0)
+    if dlg.result_list.count():
+        dlg.result_list.setCurrentRow(0)
+    settle(1.0)
+    shot(dlg, "movie_editor")
+    return False
+
+
+w.answers["dialog"] = editor
+w.movies.edit_selected()
+w.show_section("renamer")
 w.close()

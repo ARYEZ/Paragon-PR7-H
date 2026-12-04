@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["PARAGON_FAMILY_FILE"] = os.path.join(tempfile.mkdtemp(prefix="family-"), "finish")  # never the real choice
 os.environ["PR7H_DATA"] = tempfile.mkdtemp(prefix="pr7h-data-")
@@ -95,3 +96,20 @@ def window(qapp, clean_settings):
     w.close()
     w.deleteLater()
     qapp.processEvents()
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Recorded TMDB / Fanart.tv answers instead of the internet, and keys to ask with."""
+    from pr7h import keys, scrapers
+    from tmdb_fake import FakeWeb
+    fake = FakeWeb()
+    monkeypatch.setattr(scrapers, "fetch", fake)
+    monkeypatch.setattr(keys, "STORE", "settings")
+    return fake
+
+
+@pytest.fixture
+def no_ffprobe(monkeypatch):
+    from pr7h import nfo
+    monkeypatch.setattr(nfo, "probe", lambda video, run=None: None)

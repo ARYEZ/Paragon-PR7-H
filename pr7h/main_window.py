@@ -10,14 +10,17 @@ from datetime import datetime
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFont, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
                                QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
-                               QSpinBox, QSplitter, QStatusBar, QTableView, QVBoxLayout, QWidget)
+                               QSpinBox, QSplitter, QStackedWidget, QStatusBar, QTableView, QVBoxLayout, QWidget)
 
 from . import __version__, finish, rename, settings, theme
 from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
+
+
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES")]
 
 
 def stylesheet() -> str:
@@ -30,6 +33,8 @@ QPushButton#start {{ background: {theme.qss_gradient(theme.LIT)}; color: #FFFFFF
     padding: 8px 22px; font-weight: 700; letter-spacing: 1px; }}
 QPushButton#start:hover {{ background: {theme.qss_gradient(theme.LIT * 1.08)}; }}
 QPushButton#start:disabled {{ background: {theme.BUTTON}; color: rgba(232,232,234,0.4); border: 1px solid {theme.PANEL_EDGE}; }}
+QPushButton#section {{ padding: 6px 16px; border-radius: 4px; letter-spacing: 1px; }}
+QPushButton#section:checked {{ background: {theme.qss_gradient(theme.LIT, 0.9)}; color: #FFFFFF; border: 1px solid #000000; }}
 QFrame#panel {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {theme.DOCK_TOP}, stop:1 {theme.DOCK_BOTTOM});
     border: 1px solid {theme.PANEL_EDGE}; border-radius: 8px; }}
 """
@@ -298,11 +303,29 @@ class MainWindow(QMainWindow):
         outer.setSpacing(0)
         self.header = Header("RENAMER")
         outer.addWidget(self.header)
+        # the sections, as tinyMediaManager's sidebar: the renamer, then the media libraries
+        nav = QHBoxLayout()
+        nav.setContentsMargins(14, 8, 14, 0)
+        nav.setSpacing(4)
+        self.section_buttons: dict[str, QPushButton] = {}
+        self.sections: dict[str, QWidget] = {}
+        self.stack = QStackedWidget()
+        for key, label in SECTIONS:
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setObjectName("section")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _c=False, k=key: self.show_section(k))
+            nav.addWidget(b)
+            self.section_buttons[key] = b
+        nav.addStretch(1)
+        outer.addLayout(nav)
+        outer.addWidget(self.stack, 1)
         body = QWidget()
         bl = QVBoxLayout(body)
         bl.setContentsMargins(14, 12, 14, 10)
         bl.setSpacing(10)
-        outer.addWidget(body, 1)
+        self.add_section("renamer", body)
 
         # toolbar: what's in the list on the left, the batch on the right
         bar = QHBoxLayout()
@@ -426,6 +449,9 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         split.setSizes([380, 980])
         self.setCentralWidget(central)
+        from .movies_ui import MoviesPage
+        self.movies = MoviesPage(self)
+        self.add_section("movies", self.movies)
 
         sb = QStatusBar()
         self.count_label = QLabel("")
@@ -438,6 +464,28 @@ class MainWindow(QMainWindow):
         sb.addWidget(self.status_label, 1)
         sb.addPermanentWidget(self.progress)
         self.setStatusBar(sb)
+        self.show_section(settings.get("section", "renamer"))
+
+    def add_section(self, key: str, page: QWidget):
+        self.sections[key] = page
+        self.stack.addWidget(page)
+
+    def show_section(self, key: str):
+        if key not in self.sections:
+            key = "renamer"
+        for k, b in self.section_buttons.items():
+            b.setChecked(k == key)
+            b.setVisible(k in self.sections)
+        self.stack.setCurrentWidget(self.sections[key])
+        self.header.subtitle = dict(SECTIONS)[key]
+        self.header.update()
+        settings.set("section", key)
+        self.current_section = key
+        page = self.sections[key]
+        if hasattr(page, "activate"):
+            page.activate()
+        elif key == "renamer":
+            self.refresh()
 
     def _menus(self):
         mb = self.menuBar()
@@ -457,6 +505,8 @@ class MainWindow(QMainWindow):
         act(f, "add_folder", "Add Folder…", self.add_folder, "Ctrl+Shift+O")
         act(f, "remove", "Remove Selected from List", self.remove_selected, "Delete")
         act(f, "clear", "Clear List", self.clear, "Ctrl+Shift+Delete")
+        f.addSeparator()
+        act(f, "media_settings", "Media Settings…", self.media_settings)
         f.addSeparator()
         act(f, "export_log", "Export Log…", self.export_log)
         f.addSeparator()
@@ -536,6 +586,10 @@ class MainWindow(QMainWindow):
             path, _ = QFileDialog.getSaveFileName(self, "Export Log", os.path.join(last, "PR7-H log.txt"),
                                                   "Text (*.txt);;CSV (*.csv);;JSON (*.json)")
             return path or None
+        if kind == "library_folder":
+            return QFileDialog.getExistingDirectory(self, args[0] if args else "Select a Folder", last) or None
+        if kind == "dialog":
+            return args[0].exec() == QDialog.DialogCode.Accepted
         if kind == "info":
             QMessageBox.information(self, "Paragon PR7-H", args[0])
             return None
@@ -713,7 +767,8 @@ class MainWindow(QMainWindow):
         text += f"  ·  {changing} to rename"
         if bad:
             text += f"  ·  {bad} with problems"
-        self.count_label.setText(text)
+        if getattr(self, "current_section", "renamer") == "renamer":
+            self.count_label.setText(text)
         self.start_btn.setEnabled(changing > 0 and not bad)
         can_undo = self.history.last_undoable() is not None
         self.undo_btn.setEnabled(can_undo)
@@ -843,6 +898,16 @@ class MainWindow(QMainWindow):
         return done
 
     # ---------------------------------------------------------------- the rest
+    def media_settings(self):
+        from .media_ui import MediaSettings
+        dlg = MediaSettings(lambda title: self._ask("library_folder", title), self)
+        if self._ask("dialog", dlg) is not False:
+            from . import media
+            media.clear_cache()
+            for key, page in self.sections.items():
+                if key != "renamer" and hasattr(page, "load"):
+                    page.load(force=True)
+
     def set_finish(self, name: str):
         theme.set_finish(name)
         finish.set(theme.FINISH)                 # every family app follows (finish.py)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- MOVIES: the movie library the way tinyMediaManager shows it, from any number of library folders (a folder per
+  movie, collections inside folders, or the movies' files side by side): title, year, and whether each has an NFO,
+  poster, fanart, logo; filter (title, year, genre), "No NFO / No poster / No fanart", sort by name, date added, year
+  or rating; the selected movie's fanart, poster, plot and ids. The last scan is kept: UPDATE SOURCES looks again.
+- SEARCH & SCRAPE opens the Movie Editor: TMDB search (by itself for a movie without an NFO), every field (title,
+  original and sort title, set, tagline, dates, runtime, certification, director, writers, ids, trailer, plot,
+  genres, studios, countries, tags), stream details from ffprobe when FFmpeg is installed, poster / fanart /
+  landscape / logo from TMDB. SAVE writes the Kodi NFO (the original program's, line for line) and the artwork.
+- Fixed from the original: edits to the ids, sort title, set, writer and trailer are saved; the library shows a save
+  straight away; two movies in one folder no longer overwrite each other's poster ("Movie-poster.jpg").
+- RENAME gives movies the name "Title (Year)": the video, the files named after it, and its folder. Undo Batch
+  (Ctrl+Z) takes it back, like any batch.
+- File > Media Settings: your own TMDB and Fanart.tv API keys (kept in Windows Credential Manager), the movie, TV and
+  music library folders, and Import PyRenamer Settings (the original program's keys, folders and genres).
+
 ## 0.1.0
 
 - First version: the batch renamer of the original Paragon Publisher (PyRenamer), rebuilt as a Paragon family app

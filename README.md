@@ -7,7 +7,9 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 ![PR7-H](docs/screenshots/main_window.png)
 
-## What it does (0.1.0)
+## What it does
+
+### Renamer
 
 - **Renaming methods**, as many as you like, in any order, each switched on or off, each applied to the name, the
   extension or both: **Replace** (all / first / last, case, regular expressions), **Remove** (characters by position,
@@ -27,6 +29,21 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
   across, renaming the same way.
 - **"Rename with PR7-H"** on Explorer's right-click menu: select any number of files, they all open in one window.
 - OBSIDIAN and AURORA (one choice for the whole family), Check for Updates.
+
+### Movies (0.2.0)
+
+![Movies](docs/screenshots/movies.png)
+
+- **The movie library** from any number of folders (a folder per movie, collections, or files side by side): which
+  movies have an NFO, poster, fanart, logo; filter, sort, the selected movie's fanart, poster and plot.
+- **SEARCH & SCRAPE**: the Movie Editor finds the movie on TMDB, shows every field to check or change, and writes a
+  Kodi NFO (read by Kodi, Jellyfin, Emby, Plex with its NFO agent) plus poster, fanart, landscape and logo. Stream
+  details (codec, resolution, audio, subtitles) when FFmpeg's ffprobe is installed.
+- **RENAME** to "Title (Year)": the movie, its NFO, artwork and subtitles, and its folder; Undo Batch takes it back.
+- **Your own API keys**: TMDB's is free (themoviedb.org > Settings > API), Fanart.tv's too. File > Media Settings;
+  they're kept in Windows Credential Manager. Import PyRenamer Settings takes the original program's keys and folders.
+
+![Movie Editor](docs/screenshots/movie_editor.png)
 
 ## Install
 

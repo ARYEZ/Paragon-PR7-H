@@ -29,6 +29,17 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   from `SPEC`), `FileModel` (plain lists, never QStandardItemModel) in `FileTable` (drops). Preview is debounced
   (`schedule`, 120 ms) and only shown files (the filter) are numbered and renamed. `_ask(kind)` for every question
   (tests: `window.answers`). `acts` holds the menu actions.
+- Media (stage 2+), no Qt: `scrapers.py` (`TMDB`, `FanartTV`; every request through module-level `fetch`, which
+  tests replace with `tests/tmdb_fake.FakeWeb`; failures raise `ScrapeError` with a sentence to show), `nfo.py` (Kodi
+  NFOs written line for line as the original's NFOGenerator, tolerant parsing, `find_*`, `probe` = ffprobe,
+  `fix_movie_nfos`), `media.py` (`parse_movie` / `parse_episode`, cache in <data>\cache, `scan_movies` /
+  `load_movies`, `movie_rename_pairs` (run with `rename.run` + `window.history`, so Undo Batch covers media renames),
+  `save_movie`, `pyrenamer_config`), `keys.py` (the user's keys: Credential Manager on Windows, settings elsewhere;
+  `keys.STORE`).
+- Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
+  `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
+  `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):
+  the renamer is page "renamer". Dialogs go through `_ask("dialog", dlg)` (tests drive them in `window.answers`).
 - `pr7h/app.py`: one window per user (QLocalSocket hand-off with a list of paths; Explorer starts one process per
   selected file, so a launch that can't `listen` hands over too), `--register` / `--unregister` (shell.py: "Rename
   with PR7-H" for `*`, `Directory`, `Directory\Background`, HKCU), `--selftest FOLDER OUT.json` (rename + undo
