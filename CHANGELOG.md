@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0
+
+- HARVESTER (the original's, with the organizing of the Paragon Harvester script): download videos, playlists or
+  whole channels with yt-dlp (video up to a quality, mkv / mp4, H.264 preferred so every TV plays it; or audio only;
+  items, upload date and length limits; cookies from a browser or cookies.txt; extra arguments), with a progress bar.
+- SKIP DOWNLOADED keeps a download archive in the source folder; SUBSCRIPTIONS lists channels and playlists, PULL
+  NEW downloads only what each has new; RESET ARCHIVE gets a channel's videos again.
+- PROCESS ONCE organizes the source folder into Kodi TV show folders: a subfolder is a show ("Show - Title" files
+  straight in the folder too); episodes numbered on from each show's counter (a new season after 24),
+  "01x03 - Title - Show - Genre - 1080 - 2 - AAC - None" names, episode NFOs whose plot is the video's YouTube
+  description (links, promotion and lyrics left out), tvshow.nfo. A new show asks for its summary, genre and channel.
+  MATCH PLAYLIST finds each file's video by its title (asking when it isn't sure). MONITOR does it to every video that
+  lands in the folder. DOWNLOAD + ORGANIZE does both.
+- RESET SHOW (the next file is 01x01), FIX TITLES, FIX GENRE, FIX PLOTS (from YouTube again), PRUNE (episodes
+  shorter / longer than a length, ticked to delete), FIX MOVIES (missing stream details and taglines in movie NFOs),
+  IMPORT SHOWS (the script's summaries.json).
+- YT-DLP downloads yt-dlp into PR7-H's data folder, or updates it.
+- Different from the script: show counters live in PR7-H's data folder (the script kept summaries.json wherever it
+  was started from); emoji are always left out of NFOs (Kodi's MySQL refuses them); episode NFOs keep the video's
+  YouTube id, so FIX PLOTS finds it again.
+
 ## 0.5.0
 
 - MUSIC: the music library (a folder per artist, a folder per album; tracks straight in an artist's folder are an

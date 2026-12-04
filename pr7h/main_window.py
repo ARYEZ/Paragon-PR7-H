@@ -20,7 +20,7 @@ from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
 
 
-SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC")]
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC"), ("harvester", "HARVESTER")]
 
 
 def stylesheet() -> str:
@@ -458,6 +458,9 @@ class MainWindow(QMainWindow):
         from .music_ui import MusicPage
         self.music = MusicPage(self)
         self.add_section("music", self.music)
+        from .harvester_ui import HarvesterPage
+        self.harvester = HarvesterPage(self)
+        self.add_section("harvester", self.harvester)
 
         sb = QStatusBar()
         self.count_label = QLabel("")
@@ -606,6 +609,12 @@ class MainWindow(QMainWindow):
             return path or None
         if kind == "save_image":
             path, _ = QFileDialog.getSaveFileName(self, "Save the Cover", args[0], "Pictures (*.jpg *.png)")
+            return path or None
+        if kind == "choose":
+            text, ok = QInputDialog.getItem(self, args[0], args[1], args[2], 0, False)
+            return text if ok else None
+        if kind == "json_file":
+            path, _ = QFileDialog.getOpenFileName(self, args[0], last, "JSON (*.json)")
             return path or None
         if kind == "dialog":
             return args[0].exec() == QDialog.DialogCode.Accepted

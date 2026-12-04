@@ -16,7 +16,7 @@ Two reference programs, one for each half (the owner's choice):
 | **3** | **0.3.0** | **Artwork** (done): posters, fanart, logos, clearart, banners from TMDB and Fanart.tv; the image chooser | `FanartTVAPI`, `ImageChooserDialog` |
 | **4** | **0.4.0** | **TV shows** (done): TV library, TMDB TV scrape, `tvshow.nfo` and episode NFOs, season art, episode renaming from the scrape, the TV editor | `TVScraperDialog`, `TVLibraryDialog`, `TVEditorDialog`, TV parts of `NFOGenerator` |
 | **5** | **0.5.0** | **Music** (done): tag editor panel, tag <-> filename, cover art, MusicBrainz album lookup, music library | `TagManager`, `MusicBrainzAPI`, `TagEditorPanel` / `TagEditorDialog`, `TagFilenameDialog`, `MusicBrainzDialog`, `MusicBrainzAlbumLookup`, `MusicLibraryDialog` |
-| 6 | 0.6.0 | **Harvester**: organize a folder of videos into Kodi show folders with NFOs, monitor a folder, subscriptions, yt-dlp updates | `HarvesterDialog`, `NewShowDialog`, `SubscriptionsDialog`; needs `paragon_harvester.py` (repo `ARYEZ/paragon-Harvester`) |
+| **6** | **0.6.0** | **Harvester** (done): download with yt-dlp, organize a folder of videos into Kodi show folders with NFOs, monitor a folder, subscriptions, yt-dlp updates | `HarvesterDialog`, `NewShowDialog`, `SubscriptionsDialog`; `paragon_harvester.py` wasn't available: PR7-H's `harvester.py` ports `video_organizer_enhanced.py` (repo `ARYEZ/paragon-Harvester`) and adds the download API the window called |
 | 7 | 0.7.0 | **The rest**: file library, network-share preloading, anything not yet carried over | `FileLibraryDialog`, NFS preload |
 
 Afterwards: PR7-H joins PR7-U's catalog and every family app's `family.py` (those are other repositories: a change in

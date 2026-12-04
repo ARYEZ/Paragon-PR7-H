@@ -51,10 +51,17 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   (library scan, cache "music"), `music_ui.py` (`TagEditor` (apply-all writes only `dirty` fields),
   `TagFilenameDialog`, `MusicBrainzDialog`, `AlbumLookup`, `MusicPage`). The window's `tag_editor` / `album_lookup` /
   `tag_filename` (Tags menu on `renamer_audio()`), `record_batch` for every media rename.
+- Harvester: `harvester.py` (no Qt; ported from ARYEZ/paragon-Harvester's `video_organizer_enhanced.py`: `parse_name`,
+  `process_file` / `run_harvest` (counters in <data>\harvester\summaries.json, 24 a season), `run_monitor` (polling),
+  `episode_nfo` (keeps the YouTube id), `extended_name`; yt-dlp through module-level `RUN` / `POPEN` / `ytdlp()`,
+  which tests replace (`tests/test_harvester.FakeYtdlp`); `download_urls` logs "[PHPROGRESS] n%"; fixes
+  `retitle_*`, `refetch_plots_in_folder`, `find_episodes_by_duration`), `harvester_ui.py` (`HarvesterPage`: work on a
+  thread, `_Bridge` brings log lines and questions (`NewShowDialog`, confirm) to the GUI thread; subscriptions in
+  settings `harvester_subscriptions`; archive `<source>\.paragon_archive.txt`).
 - Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):
-  the renamer is page "renamer". Dialogs go through `_ask("dialog", dlg)` (tests drive them in `window.answers`).
+  the renamer is page "renamer". Dialogs go through `_ask("dialog", dlg)` (also `_ask("choose", title, label, items)`, `_ask("json_file", title)`) (tests drive them in `window.answers`).
 - `pr7h/app.py`: one window per user (QLocalSocket hand-off with a list of paths; Explorer starts one process per
   selected file, so a launch that can't `listen` hands over too), `--register` / `--unregister` (shell.py: "Rename
   with PR7-H" for `*`, `Directory`, `Directory\Background`, HKCU), `--selftest FOLDER OUT.json` (rename + undo

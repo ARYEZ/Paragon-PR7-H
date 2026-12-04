@@ -76,6 +76,18 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 ![Tag Editor](docs/screenshots/tag_editor.png)
 
+### Harvester (0.6.0)
+
+![Harvester](docs/screenshots/harvester.png)
+
+- **Download** videos, playlists or channels with yt-dlp (quality, container, audio only, length and date limits,
+  cookies); **SUBSCRIPTIONS** and **PULL NEW** get only what's new.
+- **Organize** a folder of videos into Kodi TV show folders: numbered episodes, NFOs with the YouTube description as
+  the plot, tvshow.nfo; **MONITOR** does it as videos arrive.
+- **Fixes**: titles, genre, plots, prune by length, reset a show's numbering, movie NFOs' stream details and taglines.
+- yt-dlp and FFmpeg aren't included: **YT-DLP** downloads yt-dlp for you; FFmpeg is needed for merging and stream
+  details.
+
 ## Install
 
 Download `PR7-H-Setup-x.y.z.exe` from a release (or the latest build: Actions > build > artifacts). It installs for

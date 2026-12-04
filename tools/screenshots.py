@@ -185,6 +185,26 @@ settle(.5)
 shot(te, "tag_editor")
 te.close()
 
+w.show_section("harvester")
+hv = w.harvester
+hv.source.setText(str(work / "Downloads"))
+hv.dest.setText(str(work / "TV"))
+hv.genre.setCurrentText("Music")
+hv.channel.setText("@thesignals")
+hv.urls.setPlainText("https://www.youtube.com/@thesignals/videos")
+hv.env_label.setText("✓ tools OK · yt-dlp 2026.11.01")
+for line in ("Found 3 video file(s) in Downloads", "[1/3] The Signals - Ignition [abcdefghijk].mkv",
+             "New show: The Signals", "Ignition [abcdefghijk].mkv → The Signals/01x01 - Ignition - The Signals - "
+             "Music - 1080 - 2 - AAC - None.mkv", "[2/3] The Signals - Long Road [bcdefghijkl].mkv",
+             "Long Road [bcdefghijkl].mkv → The Signals/01x02 - Long Road - The Signals - Music - 1080 - 2 - AAC - "
+             "None.mkv"):
+    hv._line(line)
+hv.bar.setValue(660)
+settle(1.0)
+hv.env_label.setText("✓ tools OK · yt-dlp 2026.11.01")   # after the real check (this machine may lack yt-dlp)
+w.status("Organize…")
+shot(w, "harvester")
+
 from pr7h.artwork_ui import ImageChooser  # noqa: E402
 ch = ImageChooser("movie", 603, "poster", "Quiet Engines")
 ch.resize(1000, 640)
