@@ -2,7 +2,8 @@
 every file's name, previewed live, then run as one batch that can be undone.
 
 The methods are the original PyRenamer's (Replace, Remove, Insert, Case, Number, TV Show, Date/Time, Metadata,
-Swap), each now a separate entry in the list: any number of each, in any order, each switched on or off and applied to
+Swap) and the rest of Advanced Renamer's (List Replace, Trim, Renumber, List, and Set Dates / Set Attributes, which
+change the file instead of its name), each a separate entry in the list: any number of each, in any order, each switched on or off and applied to
 the name, the extension or both (Advanced Renamer's "Apply to").
 
 Running a batch is safe for swaps and chains (A -> B while B -> C, or two files trading names): files whose new name
@@ -11,8 +12,12 @@ belongs to a file outside the batch is never overwritten: it's a problem, shown 
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import shutil
+import stat
+import sys
 import uuid
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
@@ -291,18 +296,7 @@ class DateTime(Method):
     separator: str = "_"
 
     def when(self, ctx: Context) -> datetime:
-        meta = ctx.metadata
-        if self.source == "taken":
-            raw = meta.get("datetimeoriginal") or meta.get("datetime")
-            if isinstance(raw, str):
-                try:
-                    return datetime.strptime(raw.strip()[:19], "%Y:%m:%d %H:%M:%S")
-                except ValueError:
-                    pass
-            return meta.get("modified_date") or datetime.now()    # no EXIF date: the file's, as Advanced Renamer
-        if self.source in ("modified", "created"):
-            return meta.get(f"{self.source}_date") or datetime.now()
-        return datetime.now()
+        return date_of(self.source, ctx.metadata)
 
     def transform(self, text, ctx):
         dt = self.when(ctx)
@@ -317,44 +311,319 @@ class DateTime(Method):
         return f"{DATE_SOURCES.get(self.source, self.source)} as {self.format}, {POSITIONS.get(self.position, '').lower()}"
 
 
-TAG_RE = re.compile(r"\{(\w+)(?::(\d+))?\}")
+# ------------------------------------------------------------------------------------------- the pattern engine
+# {tag} or {tag:arg}: arg is a number to zero-pad to ({track:2}) or, for a date, its format ({taken:%Y-%m}). New Name
+# and the Copy / Move folder pattern both use it, so a tag means the same thing everywhere.
+TAG_RE = re.compile(r"\{(\w+)(?::([^{}]*))?\}")
+DATE_TAGS = ("taken", "modified", "created", "today")
+VALUE_ILLEGAL = r'[\\/:*?"<>|\x00-\x1f]'
+
+
+def taken_date(meta: dict[str, Any]) -> datetime | None:
+    """A photo's EXIF DateTimeOriginal (else its DateTime), or None."""
+    raw = meta.get("datetimeoriginal") or meta.get("datetime")
+    if isinstance(raw, str):
+        try:
+            return datetime.strptime(raw.strip()[:19], "%Y:%m:%d %H:%M:%S")
+        except ValueError:
+            return None
+    return None
+
+
+def date_of(source: str, meta: dict[str, Any]) -> datetime:
+    """The date a method or tag asks for: taken (no EXIF date: the file's, as Advanced Renamer), modified, created,
+    else today."""
+    if source == "taken":
+        return taken_date(meta) or meta.get("modified_date") or datetime.now()
+    if source in ("modified", "created"):
+        return meta.get(f"{source}_date") or datetime.now()
+    return datetime.now()
+
+
+def tag_value(key: str, arg: str | None, text: str, ctx: Context) -> str:
+    """One tag's text ("" when the file hasn't got it)."""
+    key = key.lower()
+    item = ctx.item
+    if key in ("original", "name"):
+        v = text
+    elif key == "ext":
+        v = item.ext
+    elif key in ("n", "index"):
+        v = str(ctx.index + 1)
+    elif key == "folder":
+        v = os.path.basename(item.folder)
+    elif key == "folder2":
+        v = os.path.basename(os.path.dirname(item.folder))
+    elif key in DATE_TAGS:
+        dt = date_of(key, ctx.metadata)
+        fmt = arg if arg and not arg.isdigit() else "%Y-%m-%d"
+        try:
+            return dt.strftime(fmt)
+        except ValueError:
+            return dt.strftime("%Y-%m-%d")
+    else:
+        raw = ctx.metadata.get(key)
+        v = "" if raw is None else (raw.strftime("%Y-%m-%d") if isinstance(raw, datetime) else str(raw))
+    v = v.strip()
+    return v.zfill(int(arg)) if arg and arg.isdigit() and v.isdigit() else v
+
+
+def expand(pattern: str, text: str, ctx: Context) -> tuple[str, bool]:
+    """The pattern with every tag filled in, and whether any tag was missing. A value never brings characters Windows
+    refuses into a name ("AC/DC" -> "AC_DC"), so a folder pattern's own \\ stays the only separator."""
+    missing = False
+
+    def value(m):
+        nonlocal missing
+        v = tag_value(m.group(1), m.group(2), text, ctx)
+        if not v:
+            missing = True
+        return re.sub(VALUE_ILLEGAL, "_", v)
+
+    return TAG_RE.sub(value, pattern), missing
 
 
 @dataclass
 class Metadata(Method):
-    """A new name from a pattern of the file's details: {artist} - {title}, {track:2} {title}, {year} ... A file
-    missing any of them gets the fallback ({original} keeps its name)."""
+    """Advanced Renamer's New Name: the whole name from a pattern of the file's details: {artist} - {title},
+    {track:2} {title}, {taken:%Y-%m-%d} {n:3} ... A file missing any of them gets the fallback ({original} keeps its
+    name). Saved as "metadata" (its name in the original PyRenamer), so older presets load."""
     KIND: ClassVar[str] = "metadata"
-    TITLE: ClassVar[str] = "Tags and Metadata"
+    TITLE: ClassVar[str] = "New Name"
     template: str = "{artist} - {title}"
     fallback: str = "{original}"
 
     def transform(self, text, ctx):
-        meta = ctx.metadata
-        missing = False
-
-        def value(m):
-            nonlocal missing
-            key, pad = m.group(1).lower(), m.group(2)
-            if key == "original":
-                v = text
-            elif key in ("n", "index"):
-                v = str(ctx.index + 1)
-            else:
-                raw = meta.get(key)
-                v = "" if raw is None else (raw.strftime("%Y-%m-%d") if isinstance(raw, datetime) else str(raw))
-            if not v.strip():
-                missing = True
-                return ""
-            return v.zfill(int(pad)) if pad and v.isdigit() else v
-
-        result = TAG_RE.sub(value, self.template)
+        result, missing = expand(self.template, text, ctx)
         if missing:
-            result = self.fallback.replace("{original}", text)
+            result = expand(self.fallback, text, ctx)[0]
         return re.sub(r'[<>:"/\\|?*]', "_", result)
 
     def summary(self):
         return self.template or "No pattern yet"
+
+
+@dataclass
+class Trim(Method):
+    """Advanced Renamer's Trim: characters off both ends, runs of spaces made one, and a longest length."""
+    KIND: ClassVar[str] = "trim"
+    TITLE: ClassVar[str] = "Trim"
+    chars: str = " ._-"             # taken off the ends
+    where: str = "both"             # both | start | end
+    collapse: bool = True           # "a   b" -> "a b"
+    max_length: int = 0             # 0: any length
+
+    def transform(self, text, ctx):
+        r = re.sub(r"\s{2,}", " ", text) if self.collapse else text
+        if self.max_length > 0:
+            r = r[:self.max_length]
+        if self.chars:
+            r = {"start": r.lstrip, "end": r.rstrip}.get(self.where, r.strip)(self.chars)
+        return r
+
+    def summary(self):
+        parts = []
+        if self.chars:
+            parts.append(f"“{self.chars}” off {TRIM_WHERE.get(self.where, 'both ends').lower()}")
+        if self.collapse:
+            parts.append("one space at a time")
+        if self.max_length > 0:
+            parts.append(f"at most {self.max_length} characters")
+        return ", ".join(parts) or "Nothing to trim yet"
+
+
+TRIM_WHERE = {"both": "Both ends", "start": "The start", "end": "The end"}
+
+
+@dataclass
+class Renumber(Method):
+    """Advanced Renamer's Renumber: change a number already in the name: pad it ("Episode 7" -> "Episode 007") or
+    shift it ("Track 3" -> "Track 13"). Which number: 1 = the first, 2 = the second ..., counted from the end with
+    `from_end`; 0 = every number."""
+    KIND: ClassVar[str] = "renumber"
+    TITLE: ClassVar[str] = "Renumber"
+    which: int = 1
+    from_end: bool = False
+    change: int = 0                 # added to the number (negative subtracts)
+    padding: int = 0                # digits at least (0: as many as it had)
+
+    def transform(self, text, ctx):
+        found = list(re.finditer(r"\d+", text))
+        if not found:
+            return text
+        if self.which <= 0:
+            chosen = set(range(len(found)))
+        else:
+            i = len(found) - self.which if self.from_end else self.which - 1
+            if not 0 <= i < len(found):
+                return text
+            chosen = {i}
+        out, last = [], 0
+        for i, m in enumerate(found):
+            out.append(text[last:m.start()])
+            if i in chosen:
+                n = max(0, int(m.group(0)) + self.change)
+                width = self.padding if self.padding > 0 else len(m.group(0))
+                out.append(str(n).zfill(width))
+            else:
+                out.append(m.group(0))
+            last = m.end()
+        out.append(text[last:])
+        return "".join(out)
+
+    def summary(self):
+        which = "every number" if self.which <= 0 else (
+            f"number {self.which}" + (" from the end" if self.from_end else ""))
+        parts = [which]
+        if self.change:
+            parts.append(f"{'+' if self.change > 0 else ''}{self.change}")
+        if self.padding:
+            parts.append(f"{self.padding} digits")
+        return ", ".join(parts)
+
+
+@dataclass
+class ListNames(Method):
+    """Advanced Renamer's List: the new names, one a line, for the files in list order (the first line for the first
+    file shown). A file past the end of the list, or with an empty line, keeps its name."""
+    KIND: ClassVar[str] = "list"
+    TITLE: ClassVar[str] = "List"
+    names: str = ""
+
+    def lines(self) -> list[str]:
+        return self.names.splitlines()
+
+    def transform(self, text, ctx):
+        lines = self.lines()
+        if ctx.index < len(lines) and lines[ctx.index].strip():
+            return lines[ctx.index].strip()
+        return text
+
+    def summary(self):
+        n = sum(1 for line in self.lines() if line.strip())
+        return f"{n} name{'s' if n != 1 else ''}" if n else "No names yet"
+
+
+@dataclass
+class ListReplace(Method):
+    """Advanced Renamer's List Replace: many replacements at once, one a line as "find | replace with" (| can't be in
+    a file name, so it never clashes), done top to bottom."""
+    KIND: ClassVar[str] = "list_replace"
+    TITLE: ClassVar[str] = "List Replace"
+    pairs: str = ""
+    case_sensitive: bool = False
+
+    def table(self) -> list[tuple[str, str]]:
+        out = []
+        for line in self.pairs.splitlines():
+            if "|" not in line:
+                continue
+            find, repl = line.split("|", 1)
+            if find.strip():
+                out.append((find.strip(), repl.strip()))
+        return out
+
+    def transform(self, text, ctx):
+        flags = 0 if self.case_sensitive else re.IGNORECASE
+        for find, repl in self.table():
+            text = re.sub(re.escape(find), repl.replace("\\", "\\\\"), text, flags=flags)
+        return text
+
+    def summary(self):
+        t = self.table()
+        if not t:
+            return "No replacements yet"
+        first = f"“{t[0][0]}” with “{t[0][1]}”"
+        return first + (f" and {len(t) - 1} more" if len(t) > 1 else "")
+
+
+# ----------------------------------------------------------------------- methods that change the file, not its name
+@dataclass
+class FileMethod(Method):
+    """Set Dates and Set Attributes (Advanced Renamer's Timestamp and Attributes): they leave the name alone and say
+    what the batch does to the file. Undo puts the old dates and attributes back."""
+
+    def transform(self, text, ctx):
+        return text
+
+
+TIME_SOURCES = {"taken": "Date taken (photos)", "name": "A date in the file's name", "modified": "File modified date",
+                "created": "File created date", "custom": "This date"}
+
+
+def date_in_name(name: str) -> datetime | None:
+    """A date (and time) written in a name: IMG_20240131_142501, 2024-01-31 14.25, VID-20240131 ... or None."""
+    m = re.search(r"(?<!\d)((?:19|20)\d\d)[-_.]?(\d\d)[-_.]?(\d\d)(?:[ _T.-]?(\d\d)[-_.:h]?(\d\d)(?:[-_.:m]?(\d\d))?)?"
+                  r"(?!\d)", name)
+    if not m:
+        return None
+    y, mo, d, h, mi, sec = (int(g) if g else 0 for g in m.groups())
+    try:
+        return datetime(y, mo, d, h, mi, sec)
+    except ValueError:
+        return None
+
+
+def parse_custom(text: str) -> datetime | None:
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text.strip(), fmt)
+        except ValueError:
+            continue
+    return None
+
+
+@dataclass
+class Timestamp(FileMethod):
+    KIND: ClassVar[str] = "timestamp"
+    TITLE: ClassVar[str] = "Set Dates"
+    source: str = "taken"
+    custom: str = ""                # "2024-01-31 14:25" when source is "custom"
+    shift_minutes: int = 0          # a camera's clock was wrong: -60 takes an hour off
+    set_modified: bool = True
+    set_created: bool = False       # Windows only
+
+    def when(self, ctx: Context) -> datetime | None:
+        meta = ctx.metadata
+        if self.source == "taken":
+            dt = taken_date(meta)
+        elif self.source == "name":
+            dt = date_in_name(ctx.item.name)
+        elif self.source == "custom":
+            dt = parse_custom(self.custom)
+        else:
+            dt = meta.get(f"{self.source}_date")
+        if dt is None:
+            return None
+        from datetime import timedelta
+        return dt + timedelta(minutes=self.shift_minutes)
+
+    def summary(self):
+        which = " and ".join(w for w, on in (("modified", self.set_modified), ("created", self.set_created)) if on)
+        if not which:
+            return "No date chosen to set"
+        src = self.custom or "a date (YYYY-MM-DD HH:MM)" if self.source == "custom" else \
+            TIME_SOURCES.get(self.source, self.source).lower()
+        shift = f", {'+' if self.shift_minutes > 0 else ''}{self.shift_minutes} min" if self.shift_minutes else ""
+        return f"{which.capitalize()} from {src}{shift}"
+
+
+ATTR_CHOICES = {"keep": "Leave as it is", "set": "Set", "clear": "Clear"}
+
+
+@dataclass
+class Attributes(FileMethod):
+    KIND: ClassVar[str] = "attributes"
+    TITLE: ClassVar[str] = "Set Attributes"
+    read_only: str = "keep"
+    hidden: str = "keep"            # Windows only
+
+    def wanted(self) -> dict[str, bool]:
+        return {k: v == "set" for k, v in (("readonly", self.read_only), ("hidden", self.hidden)) if v != "keep"}
+
+    def summary(self):
+        parts = [f"{'+' if on else '−'}{'read-only' if k == 'readonly' else 'hidden'}" for k, on in self.wanted().items()]
+        return "  ".join(parts) or "Nothing to change yet"
 
 
 @dataclass
@@ -374,8 +643,11 @@ class Swap(Method):
         return f"around “{self.delimiter}”" + (", selected files only" if self.only_selected else "")
 
 
-METHODS: dict[str, type[Method]] = {m.KIND: m for m in (Replace, Remove, Insert, Case, Number, TVShow, DateTime,
-                                                       Metadata, Swap)}
+# the Add Method menu's order: name methods as Advanced Renamer lists them, then the two that change the file
+METHODS: dict[str, type[Method]] = {m.KIND: m for m in (Replace, ListReplace, Remove, Trim, Insert, Case, Number,
+                                                       Renumber, TVShow, DateTime, Metadata, ListNames, Swap,
+                                                       Timestamp, Attributes)}
+FILE_METHODS = (Timestamp, Attributes)
 
 
 def method_from(d: dict) -> Method | None:
@@ -448,19 +720,38 @@ def _key(path: str) -> str:
 
 
 def problems(items: list[FileItem], names: list[str]) -> list[str | None]:
-    """For each file, why it can't be renamed to its new name (None when it can or doesn't change). Checked before a
-    batch runs: nothing is renamed while any changed file has a problem's text here."""
-    out: list[str | None] = [None] * len(items)
+    """For each file, why it can't be renamed to its new name in its own folder (None when it can or doesn't
+    change). The media sections use this; the renamer checks its whole plan with `check`."""
+    return check([Step(it, os.path.join(it.folder, nm)) for it, nm in zip(items, names)], "rename")
+
+
+def _inside(path: str, folder: str) -> bool:
+    return _key(path).startswith(_key(folder).rstrip("\\/") + os.sep.casefold())
+
+
+def check(steps: list["Step"], mode: str = "rename") -> list[str | None]:
+    """For each step, why it can't be done (None when it can, or when nothing changes). Checked before a batch runs:
+    nothing happens while any changing file has a problem."""
+    items = [s.item for s in steps]
+    out: list[str | None] = [None] * len(steps)
     targets: dict[str, list[int]] = {}
     sources = {_key(it.path): i for i, it in enumerate(items)}
-    for i, (it, nm) in enumerate(zip(items, names)):
-        if nm == it.name:
+    for i, st in enumerate(steps):
+        if not st.moves:
             continue
-        p = name_problem(nm)
+        p = name_problem(os.path.basename(st.target))
         if p:
             out[i] = p
             continue
-        targets.setdefault(_key(os.path.join(it.folder, nm)), []).append(i)
+        drive, rest = os.path.splitdrive(os.path.dirname(st.target))
+        bad = next((part for part in re.split(r"[\\/]", rest) if part and name_problem(part)), None)
+        if bad is not None:
+            out[i] = f"The folder “{bad}”: " + name_problem(bad).replace("The new name", "its name").lower()
+            continue
+        if st.item.is_dir and _inside(st.target, st.item.path):
+            out[i] = "A folder can't go inside itself"
+            continue
+        targets.setdefault(_key(st.target), []).append(i)
     for key, idx in targets.items():
         if len(idx) > 1:
             for i in idx:
@@ -468,30 +759,198 @@ def problems(items: list[FileItem], names: list[str]) -> list[str | None]:
             continue
         i = idx[0]
         holder = sources.get(key)
-        target = os.path.join(items[i].folder, names[i])
-        if holder is None and os.path.lexists(target) and key != _key(items[i].path):
+        if mode == "copy":
+            if os.path.lexists(steps[i].target) and key != _key(items[i].path):
+                out[i] = "A file with this name is already there"
+        elif holder is None and os.path.lexists(steps[i].target) and key != _key(items[i].path):
             out[i] = "A file with this name is already there"
-        elif holder is not None and holder != i and names[holder] == items[holder].name:
+        elif holder is not None and holder != i and not steps[holder].moves:
             out[i] = f"“{items[holder].name}” is in the batch but keeps its name"
     return out
 
 
+# --------------------------------------------------------------------------------------------- the plan of a batch
+MODES = {"rename": "Rename", "copy": "Copy", "move": "Move"}
+
+
+@dataclass
+class Step:
+    """What a batch does to one file: where it ends up, and the dates and attributes it gets (only the ones that
+    change)."""
+    item: FileItem
+    target: str
+    times: dict[str, datetime] = field(default_factory=dict)      # "modified" / "created" -> the new date
+    attrs: dict[str, bool] = field(default_factory=dict)          # "readonly" / "hidden" -> on or off
+
+    @property
+    def name(self) -> str:
+        return os.path.basename(self.target)
+
+    @property
+    def moves(self) -> bool:
+        return _key(self.target) != _key(self.item.path) or os.path.basename(self.target) != self.item.name
+
+    @property
+    def changes_file(self) -> bool:
+        return bool(self.times or self.attrs)
+
+
+def target_folder(pattern: str, ctx: Context) -> str:
+    """Where Copy / Move puts a file: the pattern with its tags filled in (D:\\Photos\\{taken:%Y}\\{taken:%m}); a
+    relative pattern is inside the file's own folder; empty means the file's own folder. A tag the file hasn't got
+    leaves no empty folder level ({album} missing: straight into the artist's folder)."""
+    pattern = pattern.strip()
+    if not pattern:
+        return ctx.item.folder
+    filled = expand(pattern, ctx.item.stem, ctx)[0]
+    drive, rest = os.path.splitdrive(filled)
+    parts = [p.strip() for p in re.split(r"[\\/]", rest) if p.strip()]
+    root = drive + (os.sep if re.match(r"[\\/]", rest) else "")
+    folder = os.path.join(root, *parts) if (root or parts) else ""
+    if not os.path.isabs(folder):
+        folder = os.path.join(ctx.item.folder, folder)
+    return os.path.normpath(folder)
+
+
+def plan(items: list[FileItem], methods: list[Method], mode: str = "rename", folder: str = "",
+         selected: set[int] | None = None) -> list[Step]:
+    """Every file's step: its new name (the name methods), its folder (Copy / Move), and its new dates and attributes
+    (Set Dates / Set Attributes; a later one wins)."""
+    selected = selected or set()
+    n = len(items)
+    out = []
+    for i, it in enumerate(items):
+        ctx = Context(i, n, it, i in selected)
+        name = new_name(it, methods, i, n, i in selected)
+        where = target_folder(folder, ctx) if mode in ("copy", "move") else it.folder
+        st = Step(it, os.path.join(where, name))
+        for m in methods:
+            if not m.enabled:
+                continue
+            if isinstance(m, Timestamp):
+                dt = m.when(ctx)
+                if dt is not None:
+                    for which, on in (("modified", m.set_modified), ("created", m.set_created)):
+                        if on:
+                            st.times[which] = dt
+            elif isinstance(m, Attributes):
+                st.attrs.update(m.wanted())
+        _drop_unchanged(st)
+        out.append(st)
+    return out
+
+
+def _drop_unchanged(st: Step) -> None:
+    """Dates already right (to the second) and attributes already so aren't changes."""
+    meta = st.item.metadata
+    for which in list(st.times):
+        have = meta.get(f"{which}_date")
+        if isinstance(have, datetime) and abs((have - st.times[which]).total_seconds()) < 1:
+            del st.times[which]
+    if st.attrs:
+        have = get_attrs(st.item.path)
+        for k in list(st.attrs):
+            if have.get(k) == st.attrs[k]:
+                del st.attrs[k]
+
+
+# ------------------------------------------------------------------------------- dates and attributes, per system
+def get_times(path: str) -> dict[str, float]:
+    st = os.stat(path)
+    return {"modified": st.st_mtime, "created": getattr(st, "st_birthtime", st.st_ctime)}
+
+
+def set_times(path: str, modified: float | None = None, created: float | None = None) -> None:
+    """Modified with os.utime (any system); created only on Windows (SetFileTime), elsewhere it can't be set."""
+    if modified is not None:
+        os.utime(path, (os.stat(path).st_atime, modified))
+    if created is not None:
+        if sys.platform != "win32":
+            raise OSError(errno.ENOTSUP, "Only Windows lets a file's created date be set")
+        _win_set_created(path, created)
+
+
+def _win_set_created(path: str, ts: float) -> None:
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                wintypes.DWORD, wintypes.HANDLE)
+    k32.SetFileTime.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.FILETIME), ctypes.POINTER(wintypes.FILETIME),
+                                ctypes.POINTER(wintypes.FILETIME))
+    k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    # FILE_WRITE_ATTRIBUTES, every kind of sharing, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS (folders too)
+    h = k32.CreateFileW(path, 0x100, 7, None, 3, 0x02000000, None)
+    if h is None or h == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        ticks = int((ts + 11644473600) * 10_000_000)        # 100 ns since 1601
+        ft = wintypes.FILETIME(ticks & 0xFFFFFFFF, ticks >> 32)
+        if not k32.SetFileTime(h, ctypes.byref(ft), None, None):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        k32.CloseHandle(h)
+
+
+def get_attrs(path: str) -> dict[str, bool]:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {}
+    hidden = bool(getattr(st, "st_file_attributes", 0) & 2) if sys.platform == "win32" else \
+        os.path.basename(path).startswith(".")
+    return {"readonly": not (st.st_mode & stat.S_IWRITE), "hidden": hidden}
+
+
+def set_attrs(path: str, readonly: bool | None = None, hidden: bool | None = None) -> None:
+    """Read-only with os.chmod (Windows' read-only attribute); hidden only on Windows (SetFileAttributes)."""
+    if readonly is not None:
+        mode = os.stat(path).st_mode
+        os.chmod(path, (mode & ~stat.S_IWRITE & ~stat.S_IWGRP & ~stat.S_IWOTH) if readonly else (mode | stat.S_IWRITE))
+    if hidden is not None:
+        if sys.platform != "win32":
+            raise OSError(errno.ENOTSUP, "Only Windows has a hidden attribute")
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        now = k32.GetFileAttributesW(path)
+        if now == 0xFFFFFFFF:
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not k32.SetFileAttributesW(path, (now | 2) if hidden else (now & ~2)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
 @dataclass
 class Batch:
-    """A batch that ran: what was renamed (old path, new path), in order, and what failed."""
+    """A batch that ran: what was renamed or moved (old path, new path), in order; what was copied (original, copy);
+    the folders a move or copy made; each changed file's dates and attributes as they were before; what failed."""
     when: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     renamed: list[tuple[str, str]] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)
     undone: bool = False
+    mode: str = "rename"
+    copied: list[tuple[str, str]] = field(default_factory=list)
+    made_dirs: list[str] = field(default_factory=list)
+    changed: list[dict] = field(default_factory=list)          # {"path", "times": {...}, "attrs": {...}} before
+
+    @property
+    def did_something(self) -> bool:
+        return bool(self.renamed or self.copied or self.changed)
 
     def to_dict(self):
         return {"when": self.when, "renamed": [list(p) for p in self.renamed],
-                "errors": [list(e) for e in self.errors], "undone": self.undone}
+                "errors": [list(e) for e in self.errors], "undone": self.undone, "mode": self.mode,
+                "copied": [list(p) for p in self.copied], "made_dirs": list(self.made_dirs),
+                "changed": list(self.changed)}
 
     @classmethod
     def from_dict(cls, d):
         return cls(str(d.get("when", "")), [tuple(p) for p in d.get("renamed", []) if len(p) == 2],
-                   [tuple(e) for e in d.get("errors", []) if len(e) == 2], bool(d.get("undone", False)))
+                   [tuple(e) for e in d.get("errors", []) if len(e) == 2], bool(d.get("undone", False)),
+                   str(d.get("mode", "rename")) if d.get("mode") in MODES else "rename",
+                   [tuple(p) for p in d.get("copied", []) if len(p) == 2],
+                   [str(x) for x in d.get("made_dirs", [])],
+                   [c for c in d.get("changed", []) if isinstance(c, dict) and c.get("path")])
 
 
 def _temp_beside(path: str) -> str:
@@ -502,12 +961,41 @@ def _temp_beside(path: str) -> str:
             return t
 
 
-def run(pairs: list[tuple[str, str]], progress=None, rename=os.rename) -> Batch:
-    """Rename (old path, new path) pairs. Files whose new name is held by another file of the batch, and files whose
-    name changes only in case, go to a temporary name first (step 1), then everything goes to its new name (step 2),
-    so swaps and chains work. A step that fails puts that file back where it was and is listed in `errors`; the
-    others carry on. `progress(done, total)` after each file."""
-    batch = Batch()
+def _make_dirs(folder: str, made: list[str]) -> None:
+    """Make a folder and the ones above it that are missing, noting each (deepest last) so Undo can take them away."""
+    missing = []
+    f = os.path.abspath(folder)
+    while f and not os.path.isdir(f):
+        missing.append(f)
+        parent = os.path.dirname(f)
+        if parent == f:
+            break
+        f = parent
+    for d in reversed(missing):
+        os.mkdir(d)
+        made.append(d)
+
+
+def _move(src: str, dst: str) -> None:
+    """os.rename, or across drives a copy and delete (shutil.move); never over a file that's there."""
+    if os.path.lexists(dst):
+        raise FileExistsError(17, "A file with this name is already there")
+    try:
+        os.rename(src, dst)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        shutil.move(src, dst)
+
+
+def run(pairs: list[tuple[str, str]], progress=None, rename=None, mode: str = "rename") -> Batch:
+    """Rename (old path, new path) pairs; with mode "move" the new path may be in another folder (made when missing)
+    or on another drive. Files whose new name is held by another file of the batch, and files whose name changes only
+    in case, go to a temporary name first (step 1), then everything goes to its new name (step 2), so swaps and
+    chains work. A step that fails puts that file back where it was and is listed in `errors`; the others carry on.
+    `progress(done, total)` after each file."""
+    rename = rename or (_move if mode == "move" else os.rename)
+    batch = Batch(mode=mode)
     pairs = [(os.path.abspath(a), os.path.abspath(b)) for a, b in pairs if os.path.abspath(a) != os.path.abspath(b)]
     if not pairs:
         return batch
@@ -528,6 +1016,8 @@ def run(pairs: list[tuple[str, str]], progress=None, rename=os.rename) -> Batch:
         try:
             if os.path.lexists(new):
                 raise FileExistsError(17, "A file with this name is already there")
+            if mode == "move":
+                _make_dirs(os.path.dirname(new), batch.made_dirs)
             rename(now, new)
             batch.renamed.append((old, new))
         except OSError as e:
@@ -552,11 +1042,109 @@ def _why(e: OSError) -> str:
     return e.strerror or str(e)
 
 
-def undo(batch: Batch, progress=None, rename=os.rename) -> Batch:
-    """Put a batch's files back: every rename reversed, as one batch of its own (so chains undo too)."""
-    back = run([(new, old) for old, new in reversed(batch.renamed)], progress, rename)
+def copy_files(pairs: list[tuple[str, str]], progress=None) -> Batch:
+    """Copy (original, copy) pairs, folders made as needed, dates kept (shutil.copy2); never over a file."""
+    batch = Batch(mode="copy")
+    for i, (src, dst) in enumerate(pairs):
+        try:
+            if os.path.lexists(dst):
+                raise FileExistsError(17, "A file with this name is already there")
+            _make_dirs(os.path.dirname(dst), batch.made_dirs)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+            batch.copied.append((src, dst))
+        except OSError as e:
+            batch.errors.append((src, _why(e)))
+        if progress:
+            progress(i + 1, len(pairs))
+    return batch
+
+
+def execute(steps: list[Step], mode: str = "rename", progress=None) -> Batch:
+    """Do a checked plan: rename, copy or move the files that change place, then give the files (the copies, with
+    Copy) their new dates and attributes, noting the old ones for Undo."""
+    pairs = [(st.item.path, st.target) for st in steps if st.moves]
+    batch = copy_files(pairs, progress) if mode == "copy" else run(pairs, progress, mode=mode)
+    done = {_key(a): b for a, b in (batch.copied if mode == "copy" else batch.renamed)}
+    failed = {_key(a) for a, _ in batch.errors}
+    for st in steps:
+        if not st.changes_file or _key(st.item.path) in failed:
+            continue
+        path = done.get(_key(st.item.path), st.item.path)
+        try:
+            have_t, have_a = get_times(path), get_attrs(path)
+            before = {"path": path, "times": {}, "attrs": {}, "was_readonly": bool(have_a.get("readonly"))}
+            if "readonly" in st.attrs or "hidden" in st.attrs:
+                before["attrs"] = {k: have_a.get(k, False) for k in st.attrs}
+            before["times"] = {k: have_t[k] for k in st.times}
+            if have_a.get("readonly") and st.times:              # dates first, while the file can take them
+                set_attrs(path, readonly=False)
+            set_times(path, **{k: v.timestamp() for k, v in st.times.items()})
+            if have_a.get("readonly") and st.times and "readonly" not in st.attrs:
+                set_attrs(path, readonly=True)
+            set_attrs(path, **st.attrs)
+            if mode != "copy":                                    # a copy's Undo deletes it: nothing to put back
+                batch.changed.append(before)
+        except OSError as e:
+            batch.errors.append((st.item.path, _why(e)))
+    return batch
+
+
+def _remove_made_dirs(made: list[str]) -> None:
+    for d in reversed(made):                                     # deepest first; only folders left empty
+        try:
+            os.rmdir(d)
+        except OSError:
+            pass
+
+
+def undo(batch: Batch, progress=None, rename=None) -> Batch:
+    """Put a batch back: the old dates and attributes, then every rename or move reversed (as one batch of its own,
+    so chains undo too) and the folders it made taken away if empty; a copy batch deletes its copies (only ones
+    unchanged since: a copy edited later is kept and listed)."""
+    back = Batch(mode=batch.mode)
+    for c in reversed(batch.changed):
+        try:
+            path = c["path"]
+            attrs = c.get("attrs") or {}
+            if get_attrs(path).get("readonly"):
+                set_attrs(path, readonly=False)
+            set_times(path, **{k: float(v) for k, v in (c.get("times") or {}).items()})
+            set_attrs(path, **{k: bool(v) for k, v in attrs.items()})
+            if "readonly" not in attrs and c.get("was_readonly"):
+                set_attrs(path, readonly=True)
+        except OSError as e:
+            back.errors.append((c.get("path", ""), _why(e)))
+    if batch.mode == "copy":
+        for i, (src, dst) in enumerate(reversed(batch.copied)):
+            try:
+                if os.path.isdir(dst):
+                    shutil.rmtree(dst, onerror=_writable_and_retry)
+                elif os.path.lexists(dst):
+                    if os.path.isfile(src) and os.path.getsize(src) != os.path.getsize(dst):
+                        raise OSError(errno.EEXIST, "The copy changed after it was made: it was kept")
+                    if get_attrs(dst).get("readonly"):
+                        set_attrs(dst, readonly=False)
+                    os.remove(dst)
+                back.renamed.append((dst, src))
+            except OSError as e:
+                back.errors.append((dst, e.strerror if e.errno == errno.EEXIST else _why(e)))
+            if progress:
+                progress(i + 1, len(batch.copied))
+    else:
+        moved = run([(new, old) for old, new in reversed(batch.renamed)], progress, rename,
+                    mode="move" if batch.mode == "move" else "rename")
+        back.renamed, back.errors = moved.renamed, back.errors + moved.errors
+    _remove_made_dirs(batch.made_dirs)
     batch.undone = True
     return back
+
+
+def _writable_and_retry(func, path, _exc):
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
 
 
 # --------------------------------------------------------------------------------------------------- history
@@ -575,13 +1163,13 @@ class History:
             self.batches = []
 
     def add(self, batch: Batch) -> None:
-        if batch.renamed:
+        if batch.did_something:
             self.batches.append(batch)
             del self.batches[:-self.KEEP]
             self.save()
 
     def last_undoable(self) -> Batch | None:
-        return next((b for b in reversed(self.batches) if not b.undone and b.renamed), None)
+        return next((b for b in reversed(self.batches) if not b.undone and b.did_something), None)
 
     def save(self) -> None:
         try:
@@ -595,7 +1183,11 @@ def export_log(batches: list[Batch], path: str) -> None:
     import csv
     import json
     ext = os.path.splitext(path)[1].lower()
-    rows = [(b.when, "undone" if b.undone else "renamed", o, n) for b in batches for o, n in b.renamed]
+    rows = [(b.when, "undone" if b.undone else ("moved" if b.mode == "move" else "renamed"), o, n)
+            for b in batches for o, n in b.renamed]
+    rows += [(b.when, "undone" if b.undone else "copied", o, n) for b in batches for o, n in b.copied]
+    rows += [(b.when, "undone" if b.undone else "changed", c["path"], "dates / attributes")
+             for b in batches for c in b.changed]
     errs = [(b.when, "error", o, msg) for b in batches for o, msg in b.errors]
     if ext == ".json":
         with open(path, "w", encoding="utf-8") as fh:
