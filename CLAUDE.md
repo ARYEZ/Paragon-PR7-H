@@ -99,7 +99,7 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
 - Installer `installer/pr7h.iss` (per user, AppId **{3FA27636-2A77-4815-B2CF-00BABAAF7502}** permanent, task
   `explorer`); CI installs, `tools/verify_install.py installed` runs the selftest and checks the Explorer menu.
 - Updates: `updates.py` / `update_ui.py` (the family's, in step with every app), `family.py` (all AppIds; PR7-H's
-  added here; the siblings' copies and PR7-U's catalog don't know PR7-H yet: other repos).
+  added here; PR7-U's catalog has had PR7-H since PR7-U 0.16.0, and PR7-L's `family.py` has it; other siblings: their repos).
 - `finish.py`: the family's OBSIDIAN / AURORA, shared through HKCU\Software\Paragon\Family (PARAGON_FAMILY_FILE in
   tests). Same file in every family app.
 

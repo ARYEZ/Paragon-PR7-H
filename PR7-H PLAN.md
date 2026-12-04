@@ -21,8 +21,7 @@ Two reference programs, one for each half (the owner's choice):
 | **8** | **0.8.0** | **PR7-L joins** (done): PR7-L's Mp3tag-style editor as the TAGS section (its menus and keys there), one tag engine for MUSIC and TAGS, one Undo (Ctrl+Z) for renames and tag saves, PR7-L's settings migrated, Explorer's "Tag with PR7-H"; PR7-L retired (a farewell release that offers to uninstall it, PR7-U stops offering it) | the whole of `ARYEZ/paragon-pr7-l` (`pr7l/` -> `pr7h/tagger/`) |
 | **9** | **0.9.0** | **The rest of Advanced Renamer** (done): New Name (the whole name from tags, dates, folders, counters), Trim, Renumber, List, List Replace, Set Dates (Timestamp), Set Attributes, and the Copy / Move batch modes with an output folder pattern; Undo covers all of it | Advanced Renamer's own methods and batch modes (the script had Metadata and Rename only) |
 
-Afterwards: PR7-H joins PR7-U's catalog and every family app's `family.py` (those are other repositories: a change in
-each, with the owner's go-ahead).
+PR7-U's catalog has offered PR7-H since PR7-U 0.16.0 (install, update, remove); PR7-U 0.17.0 retired PR7-L.
 
 ## Open questions for later stages
 
