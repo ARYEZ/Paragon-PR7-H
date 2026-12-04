@@ -58,6 +58,10 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `retitle_*`, `refetch_plots_in_folder`, `find_episodes_by_duration`), `harvester_ui.py` (`HarvesterPage`: work on a
   thread, `_Bridge` brings log lines and questions (`NewShowDialog`, confirm) to the GUI thread; subscriptions in
   settings `harvester_subscriptions`; archive `<source>\.paragon_archive.txt`).
+- Files: `library.py` (no Qt: `TYPES`, `scan_library`, `shown`), `library_ui.FilesPage` (section "files", ticks in
+  `FileListModel.ticked`, SEND TO RENAMER = `window.open_paths`). The window's `manage_presets`, `set_files_only`
+  (F11, hides `methods_panel`). `harvester_ui.startup_ytdlp_check` (from `app.py`, like `update_ui.start`: never in
+  tests).
 - Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):

@@ -74,7 +74,7 @@ w.set_finish("obsidian")
 # MOVIES: a stand-in library (made-up titles, home-made posters), and the editor with recorded TMDB answers
 sys.path.insert(0, str(ROOT / "tests"))
 from PIL import Image, ImageDraw  # noqa: E402
-from pr7h import keys, media_ui, nfo, scrapers  # noqa: E402
+from pr7h import keys, media_ui, nfo, scrapers, settings  # noqa: E402
 import tmdb_fake  # noqa: E402
 
 lib = work / "Movies"
@@ -184,6 +184,27 @@ te.show()
 settle(.5)
 shot(te, "tag_editor")
 te.close()
+
+fl = work / "Holiday"
+(fl / "Clips").mkdir(parents=True)
+for n, size in (("beach day.mp4", 48_000_000), ("sunset.jpg", 2_400_000), ("harbour.jpg", 3_100_000),
+                ("itinerary.pdf", 180_000), ("notes.txt", 4_000), ("campfire song.mp3", 6_200_000)):
+    with open(fl / n, "wb") as fh:
+        fh.truncate(size)
+for n in ("boat 01.mkv", "boat 02.mkv", "boat 10.mkv"):
+    with open(fl / "Clips" / n, "wb") as fh:
+        fh.truncate(120_000_000)
+settings.set("files_folder", str(fl))
+settings.set("files_subfolders", True)
+w.files.folder = str(fl)
+w.files.path_label.setText(str(fl))
+w.files.subfolders.setChecked(True)
+w.show_section("files")
+settle(1.0)
+w.files.model.tick_all(True)
+w.files.model.toggle(3)
+settle(.3)
+shot(w, "files")
 
 w.show_section("harvester")
 hv = w.harvester

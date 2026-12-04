@@ -207,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     w.show()
     from . import update_ui
     update_ui.start(w)  # a check for updates, once a day
+    from . import harvester_ui
+    harvester_ui.startup_ytdlp_check(w)  # and for yt-dlp, the original's check
     return app.exec()
 
 

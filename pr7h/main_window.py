@@ -20,7 +20,7 @@ from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
 
 
-SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC"), ("harvester", "HARVESTER")]
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC"), ("files", "FILES"), ("harvester", "HARVESTER")]
 
 
 def stylesheet() -> str:
@@ -424,6 +424,7 @@ class MainWindow(QMainWindow):
         ll.addWidget(self.editor, 3)
         left.setMinimumWidth(340)
         split.addWidget(left)
+        self.methods_panel = left
 
         # right: the files
         self.model = FileModel(self)
@@ -458,6 +459,9 @@ class MainWindow(QMainWindow):
         from .music_ui import MusicPage
         self.music = MusicPage(self)
         self.add_section("music", self.music)
+        from .library_ui import FilesPage
+        self.files = FilesPage(self)
+        self.add_section("files", self.files)
         from .harvester_ui import HarvesterPage
         self.harvester = HarvesterPage(self)
         self.add_section("harvester", self.harvester)
@@ -490,6 +494,7 @@ class MainWindow(QMainWindow):
         self.header.update()
         settings.set("section", key)
         self.current_section = key
+        self.status("")                                   # the last section's message doesn't belong here
         page = self.sections[key]
         if hasattr(page, "activate"):
             page.activate()
@@ -553,10 +558,75 @@ class MainWindow(QMainWindow):
             a = act(v, f"finish_{name}", name.upper(), lambda _c=False, n=name: self.set_finish(n), checkable=True)
             group.addAction(a)
         self.acts[f"finish_{theme.FINISH}"].setChecked(True)
+        v.addSeparator()
+        act(v, "files_only", "Files Only", self.set_files_only, "F11", checkable=True)
 
         h = mb.addMenu("&Help")
         act(h, "updates", "Check for Updates…", self.check_updates)
         act(h, "about", "About Paragon PR7-H", self.about)
+
+    def set_files_only(self, on: bool):
+        """The original's Files pop-out: the renamer's list alone, as large as the window (F11 again brings the
+        methods back)."""
+        self.methods_panel.setVisible(not on)
+        self.acts["files_only"].setChecked(on)
+        if on:
+            self.show_section("renamer")
+
+    def manage_presets(self):
+        """The original's Preset Manager: every saved preset with its date; LOAD and DELETE."""
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Manage Presets")
+        dlg.resize(520, 420)
+        lay = QVBoxLayout(dlg)
+        lst = QListWidget()
+        lay.addWidget(lst, 1)
+
+        def fill():
+            lst.clear()
+            for name, path in rename.list_presets():
+                try:
+                    when = datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+                except OSError:
+                    when = ""
+                it = QListWidgetItem(f"{name}    {when}")
+                it.setData(Qt.ItemDataRole.UserRole, str(path))
+                lst.addItem(it)
+            if not lst.count():
+                lst.addItem("No presets saved")
+
+        def current():
+            it = lst.currentItem()
+            return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+        def delete():
+            p = current()
+            if p and self._ask("confirm", f"Delete the preset “{lst.currentItem().text().split('    ')[0]}”?"):
+                try:
+                    os.remove(p)
+                except OSError as e:
+                    self._ask("error", f"It couldn't be deleted: {e}")
+                fill()
+
+        def load():
+            p = current()
+            if p:
+                self.load_preset(p)
+                dlg.accept()
+        row = QHBoxLayout()
+        for text, slot in (("LOAD", load), ("DELETE", delete)):
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        row.addStretch(1)
+        close = QPushButton("CLOSE")
+        close.clicked.connect(dlg.reject)
+        row.addWidget(close)
+        lay.addLayout(row)
+        lst.itemDoubleClicked.connect(lambda _i: load())
+        fill()
+        dlg.list, dlg.fill, dlg.delete, dlg.load = lst, fill, delete, load
+        self._ask("dialog", dlg)
 
     def _fill_preset_menu(self, menu: QMenu):
         menu.clear()
@@ -575,6 +645,9 @@ class MainWindow(QMainWindow):
         a = menu.addAction("Import PyRenamer Presets")
         a.triggered.connect(self.import_pyrenamer)
         self.acts["import_pyrenamer"] = a
+        a = menu.addAction("Manage Presets…")
+        a.triggered.connect(self.manage_presets)
+        self.acts["manage_presets"] = a
         a = menu.addAction("Open Presets Folder")
         a.triggered.connect(lambda: self._open_folder(rename.presets_dir()))
 

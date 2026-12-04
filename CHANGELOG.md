@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- FILES (the original's File Library): a folder's files, with its subfolders' too (SUBFOLDERS), filtered by type
+  (all, video, audio, images, documents) and by name; tick them (SELECT ALL / SELECT NONE) and SEND TO RENAMER.
+- Presets > Manage Presets… (the original's Preset Manager): every saved preset with its date; LOAD, DELETE.
+- View > Files Only (F11), the original's Files pop-out: the renamer's list alone, as wide as the window.
+- At startup (once a day), when yt-dlp is installed and a newer one is out, PR7-H offers to update it, as the
+  original did. The Harvester's long jobs end with a sound and a message; Subscriptions says when you last pulled.
+- Not carried over, on purpose: the original's own file browser (PR7-H uses Windows' file dialogs, which know
+  network places and Quick Access) and its /mnt preload (a Linux network-mount cache; on Windows, Explorer's dialogs
+  and PR7-H's library caches do that job).
+- Every part of the original Paragon Publisher is now in PR7-H.
+
 ## 0.6.0
 
 - HARVESTER (the original's, with the organizing of the Paragon Harvester script): download videos, playlists or

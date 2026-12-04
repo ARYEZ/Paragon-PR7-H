@@ -281,3 +281,25 @@ def test_harvester_section_fix_genre_and_prune(window, wait, tmp_path, yt):
     wait(lambda: not os.path.exists(show / "01x01 - Ignition - Signals - Rock - 1080 - 2 - AAC - None.mkv"))
     wait(lambda: not page.busy)
     assert "Deleted 1 episode(s)." in page.log.toPlainText()
+
+
+def test_startup_ytdlp_check(window, wait, yt):
+    from pr7h import harvester_ui, settings
+    updated = []
+    yt_run = harvester.RUN
+
+    def run(cmd, **kw):
+        if "-U" in cmd:
+            updated.append(cmd)
+        return yt_run(cmd, **kw)
+    harvester.RUN = run
+    asked = []
+    window.answers["confirm"] = lambda text: asked.append(text) or True
+    window.answers["info"] = lambda text: asked.append(text)
+    harvester_ui.startup_ytdlp_check(window, delay_ms=0, latest=lambda: "2026.12.01")
+    wait(lambda: len(asked) == 2)
+    assert "yt-dlp 2026.12.01 is out (you have 2026.11.01)" in asked[0]
+    assert asked[1] == "yt-dlp updated to 2026.12.01." and updated
+    harvester_ui.startup_ytdlp_check(window, delay_ms=0, latest=lambda: "2026.12.01")   # once a day
+    wait(lambda: False, timeout=0.3)
+    assert len(asked) == 2 and settings.get_float("harvester_ytdlp_checked") > 0

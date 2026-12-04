@@ -76,6 +76,14 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 ![Tag Editor](docs/screenshots/tag_editor.png)
 
+### Files (0.7.0)
+
+![Files](docs/screenshots/files.png)
+
+- **The file library**: a folder's files (and its subfolders'), filtered by type and name, ticked and sent to the
+  renamer.
+- **Presets > Manage Presets…** and **View > Files Only** (F11) for the renamer.
+
 ### Harvester (0.6.0)
 
 ![Harvester](docs/screenshots/harvester.png)

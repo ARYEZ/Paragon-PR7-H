@@ -42,6 +42,33 @@ def archive_path(source: str) -> str:
     return os.path.join(source, ".paragon_archive.txt")
 
 
+# ------------------------------------------------------------------------------------------------ at startup
+def startup_ytdlp_check(window, delay_ms: int = 4000, latest=None) -> None:
+    """The original's: a few seconds after PR7-H starts, if yt-dlp is installed and has a newer version, offer to
+    update it (YouTube changes often break older yt-dlps). Once a day; "harvester_ytdlp_check" off turns it off."""
+    import time
+    from PySide6.QtCore import QTimer
+    if not settings.get_bool("harvester_ytdlp_check", True) or not harvester.ytdlp():
+        return
+    if time.time() - settings.get_float("harvester_ytdlp_checked", 0) < 86400:
+        return
+
+    def found(info):
+        settings.set("harvester_ytdlp_checked", time.time())
+        if not info.get("update_available"):
+            return
+        if window._ask("confirm", f"yt-dlp {info['latest']} is out (you have {info['current']}). Update it now?"):
+            work.run(lambda: harvester.update_ytdlp(lambda _l: None), lambda ok: window._ask(
+                "info", f"yt-dlp updated to {info['latest']}." if ok else
+                "yt-dlp couldn't update itself: HARVESTER > YT-DLP tries again, or run: pip install -U yt-dlp"),
+                lambda m: window._ask("error", m), owner=window)
+
+    def go():
+        fn = (lambda: harvester.check_ytdlp_update(latest)) if latest else harvester.check_ytdlp_update
+        work.run(fn, found, lambda _m: None, owner=window)
+    QTimer.singleShot(delay_ms, go)
+
+
 # ------------------------------------------------------------------------------------------------ the thread bridge
 class _Bridge(QObject):
     """Lives on the window's thread: log lines from the work thread, and questions it waits on."""
@@ -114,6 +141,9 @@ class SubscriptionsDialog(QDialog):
         self.setWindowTitle("Subscriptions")
         self.resize(640, 420)
         lay = QVBoxLayout(self)
+        self.info = QLabel("")
+        self.info.setProperty("role", "dim")
+        lay.addWidget(self.info)
         self.list = QListWidget()
         lay.addWidget(self.list, 1)
         row = QHBoxLayout()
@@ -144,6 +174,7 @@ class SubscriptionsDialog(QDialog):
         self.fill()
 
     def fill(self):
+        self.info.setText(f"{len(self.subs)} channel(s) · last pulled: {settings.get('harvester_last_pulled', 'never')}")
         self.list.clear()
         for s in self.subs:
             it = QListWidgetItem(f"{s.get('name') or s['url']}   —   {s['url']}")
@@ -461,6 +492,13 @@ class HarvesterPage(QWidget):
             self.window.status(f"{label}: failed")
         work.run(fn, ok, bad, owner=self)
 
+    def notify(self, text: str):
+        """The original's: a long job's end with a sound and a message (it may have run for an hour unwatched)."""
+        self._line(text)
+        from PySide6.QtWidgets import QApplication
+        QApplication.beep()
+        self.window._ask("info", text)
+
     def stop(self):
         self.stop_event.set()
         self._line("Stopping…")
@@ -533,7 +571,7 @@ class HarvesterPage(QWidget):
             if org is not None and not self.stop_event.is_set():
                 return ok, fail, harvester.run_harvest(src, dst, should_stop=self.stop_event.is_set, **org)
             return ok, fail, None
-        self.start(job, "Download", lambda r: self._line(
+        self.start(job, "Download", lambda r: self.notify(
             f"Done: {r[0]} downloaded, {r[1]} failed" + (f", {r[2]} organized" if r[2] is not None else "")))
 
     def pull_new(self):
@@ -559,7 +597,11 @@ class HarvesterPage(QWidget):
                 total_ok += ok
                 total_fail += fail
             return total_ok, total_fail
-        self.start(job, "Pull new", lambda r: self._line(f"Done: {r[0]} new, {r[1]} failed"))
+        def done(r):
+            from datetime import datetime
+            settings.set("harvester_last_pulled", datetime.now().strftime("%Y-%m-%d %H:%M"))
+            self.notify(f"Done: {r[0]} new, {r[1]} failed")
+        self.start(job, "Pull new", done)
 
     def edit_subscriptions(self):
         self.window._ask("dialog", SubscriptionsDialog(self.window, self))
@@ -571,7 +613,7 @@ class HarvesterPage(QWidget):
         src, dst = f
         opts = self.organize_options()
         self.start(lambda: harvester.run_harvest(src, dst, should_stop=self.stop_event.is_set, **opts),
-                   "Organize", lambda n: self._line(f"Done: {n} video(s) organized."))
+                   "Organize", lambda n: self.notify(f"Done: {n} video(s) organized."))
 
     def monitor(self):
         f = self.folders()
@@ -642,7 +684,7 @@ class HarvesterPage(QWidget):
         self.start(lambda: harvester.refetch_plots_in_folder(folder, o["playlist_url"], o["cookies_file"],
                                                              o["cookies_from_browser"], self._confirm_cb,
                                                              self.stop_event.is_set),
-                   "Fix plots", lambda r: self._line(f"Done: {len(r)} plot(s) updated."))
+                   "Fix plots", lambda r: self.notify(f"Done: {len(r)} plot(s) updated."))
 
     def prune(self):
         folder = self._folder("Prune by Length")
