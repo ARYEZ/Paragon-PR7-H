@@ -1,0 +1,63 @@
+# Paragon PR7-H: notes for Claude
+
+**Paragon PR7-H** is the owner's batch renamer and media manager: Python (**PySide6**) that **renames the way Advanced
+Renamer works** and (stages 2-7) **manages media libraries the way tinyMediaManager works**, in the Paragon family look
+(PR7-Z, PR7-W, PR7-L, PR7-F, PR7-E, PR7-R, PR7-P, PR7-M ...). It's the owner's original **Paragon Publisher**
+(`paragon_publisher.py`, "PyRenamer – Paragon Edition", CustomTkinter, ~21,700 lines; the owner uploads it when
+needed, it isn't in this repo) rebuilt as a family app. **Read `PR7-H PLAN.md`**: the stages agreed with the owner, a
+release each. The skeleton (theme, settings, finish, updates, update_ui, family, widgets, installer, CI) is PR7-M's.
+Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Python; explain the why of changes.
+
+## How it's built
+
+- `pr7h/files.py` (no Qt): `FileItem` (path, is_dir; `stem` / `ext` by `split_name`: folders and ".name" files have
+  no extension; `metadata` read lazily: dates, size, music tags by mutagen (`AUDIO_TAGS`, plus `year`, `track`), photo
+  EXIF by Pillow (lower-case names incl. the Exif sub-IFD, `width` / `height`)), `scan` (files, folders' contents,
+  `recursive`, `include_folders`; natural order), `data_dir` (%APPDATA%\Paragon\PR7-H; **PR7H_DATA** in tests),
+  `write_json` (atomic).
+- `pr7h/rename.py` (no Qt): the methods (`Method` dataclasses with `KIND`, `TITLE`, `enabled`, `apply_to`
+  name|ext|both, `transform(text, Context)`, `summary()`): Replace, Remove, Insert, Case, Number, TVShow, DateTime,
+  Metadata, Swap (`METHODS`, `method_from` skips unknown kinds / fields). `new_name` / `preview`, `problems` (empty,
+  illegal, trailing dot / space, reserved names, duplicates case-insensitively, a target held outside the batch or by
+  a batch file keeping its name). `run(pairs)`: files whose target is held by a batch file (or a case-only change) go
+  to `.pr7h-<hex>` first, then everything to its target; never overwrites; a failure puts the file back and is listed.
+  `undo(batch)` = run reversed. `History` (<data>\history.json, 50 batches, `last_undoable`), `export_log`, presets
+  (<data>\presets\*.json, `{"app","format":1,"name","methods"}`), `from_pyrenamer` converts the script's presets
+  (`~/.pyrenamer/presets`, its fixed rule order; Swap -> `only_selected`).
+- `pr7h/main_window.py`: Advanced Renamer's layout: toolbar (SmallKeys, SUBFOLDERS / FOLDERS TOO, filter, undo,
+  START BATCH), methods panel (list with check boxes, numbered; up / down / remove; PRESETS; `MethodEditor` built
+  from `SPEC`), `FileModel` (plain lists, never QStandardItemModel) in `FileTable` (drops). Preview is debounced
+  (`schedule`, 120 ms) and only shown files (the filter) are numbered and renamed. `_ask(kind)` for every question
+  (tests: `window.answers`). `acts` holds the menu actions.
+- `pr7h/app.py`: one window per user (QLocalSocket hand-off with a list of paths; Explorer starts one process per
+  selected file, so a launch that can't `listen` hands over too), `--register` / `--unregister` (shell.py: "Rename
+  with PR7-H" for `*`, `Directory`, `Directory\Background`, HKCU), `--selftest FOLDER OUT.json` (rename + undo
+  offscreen; CI runs the installed exe).
+- `tools/sample_files.py`: real test files: `mp3` (silent MPEG frames by hand + EasyID3 tags), `jpeg` (EXIF with
+  DateTimeOriginal). Tests rename real files in temp folders.
+- Installer `installer/pr7h.iss` (per user, AppId **{3FA27636-2A77-4815-B2CF-00BABAAF7502}** permanent, task
+  `explorer`); CI installs, `tools/verify_install.py installed` runs the selftest and checks the Explorer menu.
+- Updates: `updates.py` / `update_ui.py` (the family's, in step with every app), `family.py` (all AppIds; PR7-H's
+  added here; the siblings' copies and PR7-U's catalog don't know PR7-H yet: other repos).
+- `finish.py`: the family's OBSIDIAN / AURORA, shared through HKCU\Software\Paragon\Family (PARAGON_FAMILY_FILE in
+  tests). Same file in every family app.
+
+## The look (family rules)
+
+- Theme is PR7-M's (`theme.py` + `main_window.stylesheet` additions: the methods list, START BATCH in the family
+  gradient). Colours: the family's only (hues ~318 -> 0 -> 42 deg, pearl and onyx greys); new names in LED orange,
+  problems in meter red; Inter; labels UPPER CASE; file names keep case.
+- The PR7-H mark: PR7 `Logo.cpp` geometry plus an H (`widgets.H_SHAPE`, bar at 0.4-0.6 clear of the speed cuts);
+  icon by `tools/make_icon.py`, wizard art by `tools/make_installer_art.py`. Check visuals with
+  `QT_SCALE_FACTOR=2 python tools/screenshots.py OUT`.
+
+## Rules
+
+- Behaviour questions: renaming does what Advanced Renamer does; media management what tinyMediaManager does; where
+  the original Paragon Publisher did something its own way the owner relies on (Swap on selected files, Title Case
+  keeping "it's"), keep it.
+- Tests: `python -m pytest` (offscreen). Never the real settings (conftest), data folder (PR7H_DATA), home folder
+  (`Path.home` is patched) or, outside CI, the registry.
+- Releases: bump `__version__` in `pr7h/__init__.py` and add a `## x.y.z` section to CHANGELOG.md. **CI publishes a
+  new version only from `main`** (other branches build the installer as an artifact): a deliberate difference from
+  the siblings, so nothing is released before the owner has tried it. Run workflow / `v*` tags still work.

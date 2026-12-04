@@ -1,0 +1,878 @@
+"""PR7-H's window, laid out the way Advanced Renamer's is: the renaming methods on the left (the list, then the
+selected method's settings), the files on the right (name, new name, path, size, date, problem), START BATCH.
+
+Every question to the user goes through `_ask(kind, ...)`; tests answer through `window.answers`."""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime
+
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFont, QKeySequence
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+                               QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
+                               QSpinBox, QSplitter, QStatusBar, QTableView, QVBoxLayout, QWidget)
+
+from . import __version__, finish, rename, settings, theme
+from .files import FileItem, human_size, natural_key, scan
+from .widgets import Header, SmallKey
+
+
+def stylesheet() -> str:
+    return theme.stylesheet() + f"""
+QListWidget#methods {{ background: {theme.BACKGROUND}; border: 1px solid {theme.PANEL_EDGE}; border-radius: 6px; }}
+QListWidget#methods::item {{ padding: 6px 4px; border-bottom: 1px solid {theme.PANEL_EDGE}; }}
+QListWidget#methods::item:selected {{ background: {theme.qss_gradient(theme.LIT, 0.22)};
+    color: {'#FFFFFF' if theme.FINISH == 'obsidian' else theme.TEXT}; }}
+QPushButton#start {{ background: {theme.qss_gradient(theme.LIT)}; color: #FFFFFF; border: 1px solid #000000;
+    padding: 8px 22px; font-weight: 700; letter-spacing: 1px; }}
+QPushButton#start:hover {{ background: {theme.qss_gradient(theme.LIT * 1.08)}; }}
+QPushButton#start:disabled {{ background: {theme.BUTTON}; color: rgba(232,232,234,0.4); border: 1px solid {theme.PANEL_EDGE}; }}
+QFrame#panel {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {theme.DOCK_TOP}, stop:1 {theme.DOCK_BOTTOM});
+    border: 1px solid {theme.PANEL_EDGE}; border-radius: 8px; }}
+"""
+
+
+def apply_look(app: QApplication) -> None:
+    app.setPalette(theme.palette())
+    app.setStyleSheet(stylesheet())
+
+
+def field_label(text: str) -> QLabel:
+    lab = QLabel(text.upper())
+    lab.setProperty("role", "field")
+    return lab
+
+
+# ------------------------------------------------------------------------------------------- method settings
+# Each method's settings as (field, label, kind[, choices]): "text", "int", "check" or "choice" {value: label}.
+SPEC: dict[str, list[tuple]] = {
+    "replace": [("find", "Text to find", "text"), ("replace", "Replace with", "text"),
+                ("occurrence", "Occurrence", "choice", {"all": "All", "first": "First", "last": "Last"}),
+                ("case_sensitive", "Case sensitive", "check"), ("regex", "Use regular expressions", "check")],
+    "remove": [("start", "From position", "int"), ("count", "Number of characters", "int"),
+               ("from_end", "Count from the end", "check"), ("digits", "Digits", "check"),
+               ("spaces", "Spaces", "check"), ("illegal", "Illegal characters  \\ / : * ? \" < > |", "check"),
+               ("brackets", "Brackets  ( ) [ ] { }", "check"), ("punctuation", "Punctuation  ! @ # $ % ^ & ~ ; ' , .", "check"),
+               ("all_special", "Every special character", "check")],
+    "insert": [("text", "Text to insert", "text"), ("position", "Position", "int"),
+               ("from_end", "Count from the end", "check")],
+    "case": [("case", "New case", "choice", rename.CASES)],
+    "number": [("start", "Start at", "int"), ("step", "Step", "int"), ("padding", "Digits (zero padded)", "int"),
+               ("position", "Where", "choice", rename.POSITIONS), ("separator", "Separator", "text")],
+    "tv": [("show_name", "Show name (optional)", "text"), ("season", "Season", "int"),
+           ("episode_start", "First episode", "int"), ("episode_step", "Episode step", "int"),
+           ("max_episodes", "Episodes per season (0: one season)", "int"),
+           ("format", "Format", "choice", {f: f for f in rename.TV_FORMATS}),
+           ("position", "Where", "choice", rename.POSITIONS), ("separator", "Separator", "text")],
+    "datetime": [("source", "Date", "choice", rename.DATE_SOURCES), ("format", "Format (strftime)", "text"),
+                 ("position", "Where", "choice", {k: v for k, v in rename.POSITIONS.items()}),
+                 ("separator", "Separator", "text")],
+    "metadata": [("template", "Pattern", "text"), ("fallback", "When a tag is missing", "text")],
+    "swap": [("delimiter", "Separator", "text"), ("only_selected", "Only the selected files", "check")],
+}
+HINTS = {
+    "metadata": "Tags: {artist} {title} {album} {albumartist} {track} {track:2} {year} {genre} {composer} "
+                "{discnumber} {n} {original}; photos: {model} {make} {width} {height}; any: {size}",
+    "datetime": "%Y year, %m month, %d day, %H hour, %M minute, %S second (a colon becomes a dash)",
+    "replace": "With regular expressions, \\1 in the replacement is the first group",
+    "swap": "“Artist - Title” becomes “Title - Artist”",
+}
+
+
+class MethodEditor(QWidget):
+    """The selected method's settings; every change goes straight into the method and calls `changed`."""
+
+    def __init__(self, changed, parent=None):
+        super().__init__(parent)
+        self.changed = changed
+        self.method: rename.Method | None = None
+        self.inputs: dict[str, QWidget] = {}
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(12, 10, 12, 12)
+        self.title = QLabel("")
+        self.title.setProperty("role", "heading")
+        self.lay.addWidget(self.title)
+        self.form_host = QWidget()
+        self.lay.addWidget(self.form_host)
+        self.hint = QLabel("")
+        self.hint.setProperty("role", "dim")
+        self.hint.setWordWrap(True)
+        self.lay.addWidget(self.hint)
+        self.lay.addStretch(1)
+        self.show_method(None)
+
+    def show_method(self, m: rename.Method | None):
+        self.method = m
+        self.inputs = {}
+        old = self.form_host.layout()
+        if old is not None:
+            QWidget().setLayout(old)                 # drop the old form (re-parented to a throwaway widget)
+        form = QFormLayout(self.form_host)
+        form.setContentsMargins(0, 8, 0, 0)
+        form.setVerticalSpacing(6)
+        # labels above their fields: the panel is narrow, and a field beside a long label would be cut off
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        if m is None:
+            self.title.setText("NO METHOD SELECTED")
+            self.hint.setText("Add a renaming method with ADD METHOD, then pick it in the list to change its settings.")
+            return
+        self.title.setText(m.TITLE.upper())
+        self.hint.setText(HINTS.get(m.KIND, ""))
+        for spec in SPEC.get(m.KIND, []):
+            name, label, kind = spec[:3]
+            w = self._input(name, label, kind, spec[3] if len(spec) > 3 else None)
+            self.inputs[name] = w
+            if kind == "check":
+                form.addRow(w)
+            else:
+                form.addRow(field_label(label), w)
+        apply = QComboBox()
+        for k, v in rename.APPLY_LABELS.items():
+            apply.addItem(v, k)
+        apply.setCurrentIndex(rename.APPLY_TO.index(m.apply_to))
+        apply.currentIndexChanged.connect(lambda _i: self._set("apply_to", apply.currentData()))
+        self.inputs["apply_to"] = apply
+        form.addRow(field_label("Apply to"), apply)
+
+    def _input(self, name, label, kind, choices):
+        m = self.method
+        value = getattr(m, name)
+        if kind == "text":
+            w = QLineEdit(str(value))
+            w.textChanged.connect(lambda t: self._set(name, t))
+        elif kind == "int":
+            w = QSpinBox()
+            w.setRange(-99999, 99999)
+            w.setValue(int(value))
+            w.valueChanged.connect(lambda v: self._set(name, int(v)))
+        elif kind == "check":
+            w = QCheckBox(label)
+            w.setChecked(bool(value))
+            w.toggled.connect(lambda on: self._set(name, bool(on)))
+        else:
+            w = QComboBox()
+            for k, v in choices.items():
+                w.addItem(v, k)
+            keys = list(choices)
+            w.setCurrentIndex(keys.index(value) if value in keys else 0)
+            w.currentIndexChanged.connect(lambda _i, w=w: self._set(name, w.currentData()))
+        return w
+
+    def _set(self, name, value):
+        if self.method is not None:
+            setattr(self.method, name, value)
+            self.changed()
+
+
+# ------------------------------------------------------------------------------------------- the file list
+COLUMNS = ["FILENAME", "NEW FILENAME", "PATH", "SIZE", "MODIFIED", "PROBLEM"]
+
+
+class FileModel(QAbstractTableModel):
+    """The files shown (plain Python lists: the family never uses QStandardItemModel)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.items: list[FileItem] = []
+        self.names: list[str] = []
+        self.problems: list[str | None] = []
+
+    def set_rows(self, items, names, problems):
+        same = len(items) == len(self.items)
+        if same:
+            self.items, self.names, self.problems = items, names, problems
+            if items:
+                self.dataChanged.emit(self.index(0, 0), self.index(len(items) - 1, len(COLUMNS) - 1))
+        else:
+            self.beginResetModel()
+            self.items, self.names, self.problems = items, names, problems
+            self.endResetModel()
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.items)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(COLUMNS)
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+            return COLUMNS[section]
+        return None
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid():
+            return None
+        r, c = index.row(), index.column()
+        it = self.items[r]
+        new = self.names[r] if r < len(self.names) else it.name
+        prob = self.problems[r] if r < len(self.problems) else None
+        if role == Qt.ItemDataRole.DisplayRole:
+            if c == 0:
+                return it.name
+            if c == 1:
+                return new
+            if c == 2:
+                return it.folder
+            if c == 3:
+                return "" if it.is_dir else human_size(it.metadata.get("size", 0))
+            if c == 4:
+                d = it.metadata.get("modified_date")
+                return d.strftime("%Y-%m-%d %H:%M") if isinstance(d, datetime) else ""
+            if c == 5:
+                return prob or ""
+        if role == Qt.ItemDataRole.ForegroundRole:
+            if c == 5 or (c == 1 and prob):
+                return QColor(theme.METER_RED)
+            if c == 1 and new != it.name:
+                return QColor(theme.LED_ORANGE)
+            if c in (2, 3, 4):
+                return QColor(theme.TEXT_DIM)
+        if role == Qt.ItemDataRole.FontRole and c == 1 and new != it.name:
+            f = QFont("Inter")
+            f.setWeight(QFont.Weight.DemiBold)
+            return f
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return prob or it.path
+        if role == Qt.ItemDataRole.TextAlignmentRole and c == 3:
+            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        return None
+
+
+class FileTable(QTableView):
+    """Takes files and folders dropped from Explorer."""
+
+    def __init__(self, drop, parent=None):
+        super().__init__(parent)
+        self.drop = drop
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+        else:
+            super().dragEnterEvent(e)
+
+    dragMoveEvent = dragEnterEvent
+
+    def dropEvent(self, e):
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            e.acceptProposedAction()
+            self.drop(paths)
+        else:
+            super().dropEvent(e)
+
+
+# ------------------------------------------------------------------------------------------- the window
+class MainWindow(QMainWindow):
+    def __init__(self, paths: list[str] | None = None):
+        super().__init__()
+        self.setWindowTitle("Paragon PR7-H")
+        self.resize(1360, 820)
+        self.answers: dict = {}                      # tests: kind -> answer (or a function of the question)
+        self.items: list[FileItem] = []
+        self.methods: list[rename.Method] = []
+        self.history = rename.History()
+        self.last_batch: rename.Batch | None = None
+        self.acts: dict[str, QAction] = {}
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(120)          # typing in a field previews once it pauses, not per key
+        self._preview_timer.timeout.connect(self.refresh)
+        self._build()
+        self._menus()
+        self.setAcceptDrops(True)
+        self.methods_changed()
+        if paths:
+            self.open_paths(paths)
+
+    # ---------------------------------------------------------------- building
+    def _build(self):
+        central = QWidget()
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.header = Header("RENAMER")
+        outer.addWidget(self.header)
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(14, 12, 14, 10)
+        bl.setSpacing(10)
+        outer.addWidget(body, 1)
+
+        # toolbar: what's in the list on the left, the batch on the right
+        bar = QHBoxLayout()
+        bar.setSpacing(6)
+        self.add_files_btn = SmallKey("addfile", "Add files (Ctrl+O)")
+        self.add_folder_btn = SmallKey("addfolder", "Add a folder's files (Ctrl+Shift+O)")
+        self.remove_btn = SmallKey("remove", "Remove the selected files from the list (Delete)")
+        self.clear_btn = SmallKey("clear", "Clear the list")
+        self.undo_btn = SmallKey("undo", "Undo the last batch (Ctrl+Z)")
+        self.add_files_btn.clicked.connect(self.add_files)
+        self.add_folder_btn.clicked.connect(self.add_folder)
+        self.remove_btn.clicked.connect(self.remove_selected)
+        self.clear_btn.clicked.connect(self.clear)
+        self.undo_btn.clicked.connect(self.undo_batch)
+        for b in (self.add_files_btn, self.add_folder_btn, self.remove_btn, self.clear_btn):
+            bar.addWidget(b)
+        bar.addSpacing(10)
+        self.recursive = QCheckBox("SUBFOLDERS")
+        self.recursive.setToolTip("Adding a folder also adds the files in the folders inside it")
+        self.recursive.setChecked(settings.get_bool("recursive", False))
+        self.recursive.toggled.connect(lambda on: settings.set("recursive", on))
+        self.with_folders = QCheckBox("FOLDERS TOO")
+        self.with_folders.setToolTip("Adding a folder also adds the folders inside it, to rename them")
+        self.with_folders.setChecked(settings.get_bool("include_folders", False))
+        self.with_folders.toggled.connect(lambda on: settings.set("include_folders", on))
+        bar.addWidget(self.recursive)
+        bar.addWidget(self.with_folders)
+        bar.addSpacing(10)
+        self.filter = QLineEdit()
+        self.filter.setPlaceholderText("Filter: part of a name, or extensions like .mkv,.mp4")
+        self.filter.setClearButtonEnabled(True)
+        self.filter.setMinimumWidth(260)
+        self.filter.textChanged.connect(lambda _t: self.schedule())
+        bar.addWidget(self.filter, 1)
+        bar.addWidget(self.undo_btn)
+        self.start_btn = QPushButton("START BATCH")
+        self.start_btn.setObjectName("start")
+        self.start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.start_btn.clicked.connect(self.start_batch)
+        bar.addWidget(self.start_btn)
+        bl.addLayout(bar)
+
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setChildrenCollapsible(False)
+        bl.addWidget(split, 1)
+
+        # left: the methods
+        left = QFrame()
+        left.setObjectName("panel")
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(10, 10, 10, 10)
+        ll.setSpacing(8)
+        top = QHBoxLayout()
+        title = QLabel("RENAMING METHODS")
+        title.setProperty("role", "field")
+        top.addWidget(title)
+        top.addStretch(1)
+        self.add_method_btn = QPushButton("ADD METHOD")
+        self.add_method_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.method_menu = QMenu(self)
+        for kind, cls in rename.METHODS.items():
+            a = self.method_menu.addAction(cls.TITLE)
+            a.triggered.connect(lambda _c=False, k=kind: self.add_method(k))
+        self.add_method_btn.setMenu(self.method_menu)
+        top.addWidget(self.add_method_btn)
+        ll.addLayout(top)
+        self.method_list = QListWidget()
+        self.method_list.setObjectName("methods")
+        self.method_list.setMinimumHeight(250)  # five methods without scrolling
+        self.method_list.currentRowChanged.connect(self._method_selected)
+        self.method_list.itemChanged.connect(self._method_toggled)
+        ll.addWidget(self.method_list, 2)
+        keys = QHBoxLayout()
+        self.up_btn = SmallKey("up", "Move the method up (it runs earlier)")
+        self.down_btn = SmallKey("down", "Move the method down (it runs later)")
+        self.del_btn = SmallKey("close", "Remove the method")
+        self.up_btn.clicked.connect(lambda: self.move_method(-1))
+        self.down_btn.clicked.connect(lambda: self.move_method(1))
+        self.del_btn.clicked.connect(self.remove_method)
+        for b in (self.up_btn, self.down_btn, self.del_btn):
+            keys.addWidget(b)
+        keys.addStretch(1)
+        self.preset_btn = QPushButton("PRESETS")
+        self.preset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.preset_menu = QMenu(self)
+        self.preset_menu.aboutToShow.connect(lambda: self._fill_preset_menu(self.preset_menu))
+        self.preset_btn.setMenu(self.preset_menu)
+        keys.addWidget(self.preset_btn)
+        ll.addLayout(keys)
+        line = QFrame()
+        line.setFixedHeight(1)
+        line.setStyleSheet(f"background: {theme.PANEL_EDGE};")
+        line.setObjectName("gap")
+        ll.addWidget(line)
+        self.editor = MethodEditor(self._method_edited)
+        ll.addWidget(self.editor, 3)
+        left.setMinimumWidth(340)
+        split.addWidget(left)
+
+        # right: the files
+        self.model = FileModel(self)
+        self.table = FileTable(self.open_paths)
+        self.table.setModel(self.model)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(26)
+        hh = self.table.horizontalHeader()
+        hh.setSectionsClickable(True)
+        hh.sectionClicked.connect(self.sort_by)
+        hh.setStretchLastSection(True)
+        for col, wdt in enumerate((300, 340, 200, 80, 130, 200)):
+            self.table.setColumnWidth(col, wdt)
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.table.selectionModel().selectionChanged.connect(lambda *_: self._selection_changed())
+        self.table.doubleClicked.connect(self._open_row)
+        split.addWidget(self.table)
+        split.setStretchFactor(1, 1)
+        split.setSizes([380, 980])
+        self.setCentralWidget(central)
+
+        sb = QStatusBar()
+        self.count_label = QLabel("")
+        self.status_label = QLabel("")
+        self.progress = QProgressBar()
+        self.progress.setFixedWidth(180)
+        self.progress.setTextVisible(False)
+        self.progress.hide()
+        sb.addWidget(self.count_label)
+        sb.addWidget(self.status_label, 1)
+        sb.addPermanentWidget(self.progress)
+        self.setStatusBar(sb)
+
+    def _menus(self):
+        mb = self.menuBar()
+
+        def act(menu, key, text, slot, shortcut=None, checkable=False):
+            a = QAction(text, self)
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            a.setCheckable(checkable)
+            a.triggered.connect(slot)
+            menu.addAction(a)
+            self.acts[key] = a
+            return a
+
+        f = mb.addMenu("&File")
+        act(f, "add_files", "Add Files…", self.add_files, "Ctrl+O")
+        act(f, "add_folder", "Add Folder…", self.add_folder, "Ctrl+Shift+O")
+        act(f, "remove", "Remove Selected from List", self.remove_selected, "Delete")
+        act(f, "clear", "Clear List", self.clear, "Ctrl+Shift+Delete")
+        f.addSeparator()
+        act(f, "export_log", "Export Log…", self.export_log)
+        f.addSeparator()
+        act(f, "exit", "Exit", self.close, "Alt+F4")
+
+        m = mb.addMenu("&Methods")
+        add = m.addMenu("Add Method")
+        for kind, cls in rename.METHODS.items():
+            a = add.addAction(cls.TITLE)
+            a.triggered.connect(lambda _c=False, k=kind: self.add_method(k))
+        act(m, "method_up", "Move Up", lambda: self.move_method(-1), "Ctrl+Up")
+        act(m, "method_down", "Move Down", lambda: self.move_method(1), "Ctrl+Down")
+        act(m, "method_remove", "Remove Method", self.remove_method)
+        act(m, "methods_clear", "Remove All Methods", self.clear_methods)
+
+        p = mb.addMenu("&Presets")
+        self.presets_menu = p
+        p.aboutToShow.connect(lambda: self._fill_preset_menu(p))
+        self._fill_preset_menu(p)
+
+        b = mb.addMenu("&Batch")
+        act(b, "start", "Start Batch", self.start_batch, "Ctrl+R")
+        act(b, "undo", "Undo Batch", self.undo_batch, "Ctrl+Z")
+
+        v = mb.addMenu("&View")
+        group = QActionGroup(self)
+        for name in finish.NAMES:
+            a = act(v, f"finish_{name}", name.upper(), lambda _c=False, n=name: self.set_finish(n), checkable=True)
+            group.addAction(a)
+        self.acts[f"finish_{theme.FINISH}"].setChecked(True)
+
+        h = mb.addMenu("&Help")
+        act(h, "updates", "Check for Updates…", self.check_updates)
+        act(h, "about", "About Paragon PR7-H", self.about)
+
+    def _fill_preset_menu(self, menu: QMenu):
+        menu.clear()
+        a = menu.addAction("Save Preset…")
+        a.triggered.connect(self.save_preset)
+        self.acts["save_preset"] = a
+        presets = rename.list_presets()
+        if presets:
+            menu.addSeparator()
+            for name, path in presets:
+                a = menu.addAction(name)
+                a.triggered.connect(lambda _c=False, p=path: self.load_preset(p))
+        menu.addSeparator()
+        a = menu.addAction("Load Preset File…")
+        a.triggered.connect(lambda: self.load_preset(None))
+        a = menu.addAction("Import PyRenamer Presets")
+        a.triggered.connect(self.import_pyrenamer)
+        self.acts["import_pyrenamer"] = a
+        a = menu.addAction("Open Presets Folder")
+        a.triggered.connect(lambda: self._open_folder(rename.presets_dir()))
+
+    # ---------------------------------------------------------------- questions
+    def _ask(self, kind: str, *args):
+        if kind in self.answers:
+            a = self.answers[kind]
+            return a(*args) if callable(a) else a
+        last = settings.get("last_dir", os.path.expanduser("~"))
+        if kind == "files":
+            files, _ = QFileDialog.getOpenFileNames(self, "Add Files", last)
+            return files
+        if kind == "folder":
+            return QFileDialog.getExistingDirectory(self, "Add Folder", last) or None
+        if kind == "confirm":
+            return QMessageBox.question(self, "Start Batch", args[0]) == QMessageBox.StandardButton.Yes
+        if kind == "preset_name":
+            text, ok = QInputDialog.getText(self, "Save Preset", "Preset name:")
+            return text.strip() if ok and text.strip() else None
+        if kind == "preset_file":
+            path, _ = QFileDialog.getOpenFileName(self, "Load Preset", str(rename.presets_dir()),
+                                                  "Presets (*.json);;All files (*)")
+            return path or None
+        if kind == "log_file":
+            path, _ = QFileDialog.getSaveFileName(self, "Export Log", os.path.join(last, "PR7-H log.txt"),
+                                                  "Text (*.txt);;CSV (*.csv);;JSON (*.json)")
+            return path or None
+        if kind == "info":
+            QMessageBox.information(self, "Paragon PR7-H", args[0])
+            return None
+        if kind == "error":
+            QMessageBox.warning(self, "Paragon PR7-H", args[0])
+            return None
+        return None
+
+    # ---------------------------------------------------------------- the list
+    def open_paths(self, paths: list[str]):
+        """Add files, and folders' contents (with the SUBFOLDERS / FOLDERS TOO choices); files already in the list
+        aren't added twice."""
+        found = scan([p for p in paths if p], self.recursive.isChecked(), self.with_folders.isChecked())
+        have = {os.path.normcase(it.path) for it in self.items}
+        added = 0
+        for p in found:
+            k = os.path.normcase(p)
+            if k not in have:
+                have.add(k)
+                self.items.append(FileItem.of(p))
+                added += 1
+        if paths:
+            first = paths[0]
+            settings.set("last_dir", first if os.path.isdir(first) else os.path.dirname(first))
+        self.refresh()
+        self.status(f"Added {added} item{'s' if added != 1 else ''}" if added else "Nothing new to add")
+        return added
+
+    def add_files(self):
+        files = self._ask("files")
+        if files:
+            self.open_paths(list(files))
+
+    def add_folder(self):
+        folder = self._ask("folder")
+        if folder:
+            self.open_paths([folder])
+
+    def clear(self):
+        self.items.clear()
+        self.refresh()
+
+    def remove_selected(self):
+        rows = self._selected_rows()
+        if not rows:
+            return
+        gone = {id(self.model.items[r]) for r in rows}
+        self.items = [it for it in self.items if id(it) not in gone]
+        self.table.clearSelection()
+        self.refresh()
+
+    def sort_by(self, column: int):
+        """Click a heading to sort (numbering follows the list's order, as in Advanced Renamer); again to reverse."""
+        keys = {0: lambda it: natural_key(it.name), 1: lambda it: natural_key(it.name),
+                2: lambda it: natural_key(it.folder), 3: lambda it: it.metadata.get("size", 0),
+                4: lambda it: it.metadata.get("modified_date") or datetime.min}
+        if column not in keys:
+            return
+        reverse = getattr(self, "_sorted", None) == (column, False)
+        self.items.sort(key=keys[column], reverse=reverse)
+        self._sorted = (column, reverse)
+        self.table.horizontalHeader().setSortIndicatorShown(True)
+        self.table.horizontalHeader().setSortIndicator(
+            column, Qt.SortOrder.DescendingOrder if reverse else Qt.SortOrder.AscendingOrder)
+        self.refresh()
+
+    def shown(self) -> list[FileItem]:
+        """The files that pass the filter: the ones previewed, numbered and renamed."""
+        text = self.filter.text().strip().lower()
+        if not text:
+            return list(self.items)
+        parts = [t.strip() for t in text.split(",") if t.strip()]
+        if parts and all(p.startswith(".") for p in parts):
+            return [it for it in self.items if os.path.splitext(it.name)[1].lower() in parts]
+        return [it for it in self.items if text in it.name.lower()]
+
+    def _selected_rows(self) -> list[int]:
+        return sorted({i.row() for i in self.table.selectionModel().selectedRows()})
+
+    def _selection_changed(self):
+        if any(isinstance(m, rename.Swap) and m.only_selected and m.enabled for m in self.methods):
+            self.schedule()
+
+    def _open_row(self, index):
+        if index.isValid() and index.row() < len(self.model.items):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(self.model.items[index.row()].path))
+
+    # ---------------------------------------------------------------- methods
+    def add_method(self, kind: str):
+        m = rename.METHODS[kind]()
+        self.methods.append(m)
+        self.methods_changed(select=len(self.methods) - 1)
+        return m
+
+    def remove_method(self):
+        r = self.method_list.currentRow()
+        if 0 <= r < len(self.methods):
+            del self.methods[r]
+            self.methods_changed(select=min(r, len(self.methods) - 1))
+
+    def clear_methods(self):
+        self.methods.clear()
+        self.methods_changed()
+
+    def move_method(self, step: int):
+        r = self.method_list.currentRow()
+        t = r + step
+        if 0 <= r < len(self.methods) and 0 <= t < len(self.methods):
+            self.methods[r], self.methods[t] = self.methods[t], self.methods[r]
+            self.methods_changed(select=t)
+
+    def methods_changed(self, select: int | None = None):
+        """Redraw the method list (numbered, as Advanced Renamer numbers them) and preview."""
+        self.method_list.blockSignals(True)
+        self.method_list.clear()
+        for i, m in enumerate(self.methods):
+            item = QListWidgetItem(self._method_text(i, m))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if m.enabled else Qt.CheckState.Unchecked)
+            item.setSizeHint(QSize(0, 46))
+            self.method_list.addItem(item)
+        self.method_list.blockSignals(False)
+        if select is not None and 0 <= select < len(self.methods):
+            self.method_list.setCurrentRow(select)
+        else:
+            self.editor.show_method(None)
+        for b in (self.up_btn, self.down_btn, self.del_btn):
+            b.setEnabled(bool(self.methods))
+        self.schedule()
+
+    @staticmethod
+    def _method_text(i: int, m: rename.Method) -> str:
+        where = "" if m.apply_to == "name" else f"  ·  {rename.APPLY_LABELS[m.apply_to].lower()}"
+        return f"{i + 1}. {m.TITLE.upper()}\n{m.summary()}{where}"
+
+    def _method_selected(self, row: int):
+        self.editor.show_method(self.methods[row] if 0 <= row < len(self.methods) else None)
+
+    def _method_toggled(self, item: QListWidgetItem):
+        r = self.method_list.row(item)
+        if 0 <= r < len(self.methods):
+            self.methods[r].enabled = item.checkState() == Qt.CheckState.Checked
+            self.schedule()
+
+    def _method_edited(self):
+        r = self.method_list.currentRow()
+        if 0 <= r < len(self.methods):
+            item = self.method_list.item(r)
+            self.method_list.blockSignals(True)
+            item.setText(self._method_text(r, self.methods[r]))
+            self.method_list.blockSignals(False)
+        self.schedule()
+
+    # ---------------------------------------------------------------- preview
+    def schedule(self):
+        self._preview_timer.start()
+
+    def refresh(self):
+        """Work out every shown file's new name and its problem, and show them."""
+        self._preview_timer.stop()
+        items = self.shown()
+        selected = set()
+        if any(isinstance(m, rename.Swap) and m.only_selected for m in self.methods):
+            current = {id(self.model.items[r]) for r in self._selected_rows() if r < len(self.model.items)}
+            selected = {i for i, it in enumerate(items) if id(it) in current}
+        names = rename.preview(items, self.methods, selected)
+        probs = rename.problems(items, names)
+        self.model.set_rows(items, names, probs)
+        changing = sum(1 for it, n in zip(items, names) if n != it.name)
+        bad = sum(1 for p in probs if p)
+        hidden = len(self.items) - len(items)
+        text = f"{len(items)} item{'s' if len(items) != 1 else ''}"
+        if hidden:
+            text += f" shown ({hidden} filtered out)"
+        text += f"  ·  {changing} to rename"
+        if bad:
+            text += f"  ·  {bad} with problems"
+        self.count_label.setText(text)
+        self.start_btn.setEnabled(changing > 0 and not bad)
+        can_undo = self.history.last_undoable() is not None
+        self.undo_btn.setEnabled(can_undo)
+        if "undo" in self.acts:
+            self.acts["undo"].setEnabled(can_undo)
+
+    def status(self, text: str):
+        self.status_label.setText(text)
+
+    # ---------------------------------------------------------------- the batch
+    def start_batch(self):
+        self.refresh()
+        items, names, probs = self.model.items, self.model.names, self.model.problems
+        pairs = [(it.path, os.path.join(it.folder, n)) for it, n in zip(items, names) if n != it.name]
+        if not pairs:
+            self.status("Nothing to rename")
+            return None
+        if any(probs):
+            self._ask("error", "Some new names have problems (the PROBLEM column says why). Nothing was renamed.")
+            return None
+        hidden = len(self.items) - len(items)
+        note = f"\n\n{hidden} filtered-out item{'s are' if hidden != 1 else ' is'} left as they are." if hidden else ""
+        if not self._ask("confirm", f"Rename {len(pairs)} item{'s' if len(pairs) != 1 else ''}?{note}\n\n"
+                                    "Batch > Undo Batch puts them back."):
+            return None
+        by_path = {it.path: it for it in items}
+        batch = self._run(lambda progress: rename.run(pairs, progress))
+        for old, new in batch.renamed:
+            it = by_path.get(old)
+            if it is not None:
+                it.moved_to(new)
+        self.history.add(batch)
+        self.last_batch = batch
+        self.refresh()
+        self._report(batch, "Renamed")
+        return batch
+
+    def undo_batch(self):
+        batch = self.history.last_undoable()
+        if batch is None:
+            self.status("Nothing to undo")
+            return None
+        back = self._run(lambda progress: rename.undo(batch, progress))
+        self.history.save()
+        by_path = {os.path.normcase(it.path): it for it in self.items}
+        for now, original in back.renamed:
+            it = by_path.get(os.path.normcase(now))
+            if it is not None:
+                it.moved_to(original)
+        self.refresh()
+        self._report(back, "Put back")
+        return back
+
+    def _run(self, work):
+        self.progress.setValue(0)
+        self.progress.show()
+        self.start_btn.setEnabled(False)
+
+        def progress(done, total):
+            self.progress.setMaximum(max(1, total))
+            self.progress.setValue(done)
+            if done % 25 == 0:
+                QApplication.processEvents()
+        try:
+            return work(progress)
+        finally:
+            self.progress.hide()
+
+    def _report(self, batch: rename.Batch, verb: str):
+        n = len(batch.renamed)
+        text = f"{verb} {n} item{'s' if n != 1 else ''}"
+        self.status(text)
+        if batch.errors:
+            lines = "\n".join(f"{os.path.basename(p)}: {why}" for p, why in batch.errors[:12])
+            more = f"\n… and {len(batch.errors) - 12} more" if len(batch.errors) > 12 else ""
+            self._ask("error", f"{text}. These couldn’t be renamed:\n\n{lines}{more}")
+
+    def export_log(self):
+        if not self.history.batches:
+            self._ask("info", "No batches have run yet: there's nothing to export.")
+            return
+        path = self._ask("log_file")
+        if path:
+            rename.export_log(self.history.batches, path)
+            self.status(f"Log saved: {os.path.basename(path)}")
+
+    # ---------------------------------------------------------------- presets
+    def save_preset(self):
+        if not self.methods:
+            self._ask("info", "Add renaming methods first: a preset is the method list.")
+            return None
+        name = self._ask("preset_name")
+        if not name:
+            return None
+        path = rename.save_preset(name, self.methods)
+        self.status(f"Preset “{name}” saved")
+        return path
+
+    def load_preset(self, path):
+        path = path or self._ask("preset_file")
+        if not path:
+            return
+        try:
+            self.methods = rename.load_preset(path)
+        except (OSError, ValueError) as e:
+            self._ask("error", f"That preset couldn't be read ({e}).")
+            return
+        self.methods_changed(select=0 if self.methods else None)
+        self.status(f"Preset loaded: {os.path.splitext(os.path.basename(str(path)))[0]}")
+
+    def import_pyrenamer(self):
+        """Copy the original PyRenamer's presets (~/.pyrenamer/presets) into PR7-H's, converted."""
+        src = rename.pyrenamer_presets_dir()
+        found = sorted(src.glob("*.json")) if src.is_dir() else []
+        done = 0
+        for p in found:
+            try:
+                methods = rename.load_preset(p)
+                import json
+                name = json.loads(p.read_text(encoding="utf-8")).get("name") or p.stem
+            except (OSError, ValueError, AttributeError):
+                continue
+            rename.save_preset(str(name), methods)
+            done += 1
+        self._ask("info", f"Imported {done} PyRenamer preset{'s' if done != 1 else ''}." if done else
+                  f"No PyRenamer presets were found in {src}.")
+        return done
+
+    # ---------------------------------------------------------------- the rest
+    def set_finish(self, name: str):
+        theme.set_finish(name)
+        finish.set(theme.FINISH)                 # every family app follows (finish.py)
+        settings.set("finish", name)
+        apply_look(QApplication.instance())
+        for gap in self.findChildren(QFrame, "gap"):
+            gap.setStyleSheet(f"background: {theme.PANEL_EDGE};")
+        if f"finish_{theme.FINISH}" in self.acts:
+            self.acts[f"finish_{theme.FINISH}"].setChecked(True)
+        self.header.update()
+        self.table.viewport().update()
+
+    def check_updates(self):
+        from . import update_ui
+        update_ui.check(self, manual=True)
+
+    def about(self):
+        self._ask("info", f"Paragon PR7-H {__version__}\n\nA batch renamer and media manager that works the way "
+                          "Advanced Renamer and tinyMediaManager work, in the Paragon family look.\n\n"
+                          "Python, PySide6, mutagen and Pillow.")
+
+    def _open_folder(self, folder):
+        os.makedirs(folder, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            self.open_paths(paths)
