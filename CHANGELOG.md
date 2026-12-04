@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+- MUSIC: the music library (a folder per artist, a folder per album; tracks straight in an artist's folder are an
+  album too): artists, their albums with covers, the album's tracks with their tags.
+- The Tag Editor (the original's): every file one at a time (◀ ▶) or together; title, artist, album, album artist,
+  composer, year, track, disc, BPM, mood, conductor, copyright, encoded by, comment; genres and record labels as
+  chips; cover art (add, remove, save); SAVE TO ALL… to choose which fields go to every file; REMOVE ALL TAGS.
+- Tag → Filename (a batch: Undo Batch takes it back) and Filename → Tag, with a pattern and a preview.
+- MusicBrainz: look up a song or an album; the Album Lookup matches the album's tracks to your files and writes every
+  track's tags and the cover (and cover.jpg in the folder).
+- The renamer's Tags menu opens all of them on the files in its list (Ctrl+T: Tag Editor). With PR7-L installed,
+  OPEN IN PR7-L hands it the files.
+- Fixed from the original: on MP3s, Comment, BPM, Record Label, Copyright, Conductor, Mood and Encoded By are
+  written (they were dropped); APPLY CHANGES TO ALL FILES writes only the fields you changed (the original wrote every
+  field, the title too, to every file); a PNG cover stays PNG; renames from tags can't overwrite; RESCAN ALBUM
+  updates the library's cache.
+
 ## 0.4.0
 
 - TV SHOWS: the TV library, the way tinyMediaManager shows it: shows, seasons and episodes in a tree (episodes with

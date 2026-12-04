@@ -63,6 +63,19 @@ family app, a stage at a time: see [PR7-H PLAN.md](PR7-H%20PLAN.md).
 
 ![TV Editor](docs/screenshots/tv_editor.png)
 
+### Music (0.5.0)
+
+![Music](docs/screenshots/music.png)
+
+- **The music library**: artists, albums, covers, every track's tags.
+- **Tag Editor**: one file at a time or all together, every common tag, genres and record labels, cover art; **SAVE
+  TO ALL…** chooses which fields go to every file.
+- **Tag → Filename** and **Filename → Tag** with patterns like `%track% - %artist% - %title%` (renames can be undone).
+- **MusicBrainz**: a song's or a whole album's tags and cover, the album's tracks matched to your files.
+- The renamer's **Tags** menu does all of this for the files in its list; **OPEN IN PR7-L** when PR7-L is installed.
+
+![Tag Editor](docs/screenshots/tag_editor.png)
+
 ## Install
 
 Download `PR7-H-Setup-x.y.z.exe` from a release (or the latest build: Actions > build > artifacts). It installs for

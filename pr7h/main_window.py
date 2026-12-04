@@ -20,7 +20,7 @@ from .files import FileItem, human_size, natural_key, scan
 from .widgets import Header, SmallKey
 
 
-SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS")]
+SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("music", "MUSIC")]
 
 
 def stylesheet() -> str:
@@ -455,6 +455,9 @@ class MainWindow(QMainWindow):
         from .tv_ui import TVPage
         self.tv = TVPage(self)
         self.add_section("tv", self.tv)
+        from .music_ui import MusicPage
+        self.music = MusicPage(self)
+        self.add_section("music", self.music)
 
         sb = QStatusBar()
         self.count_label = QLabel("")
@@ -530,6 +533,13 @@ class MainWindow(QMainWindow):
         p.aboutToShow.connect(lambda: self._fill_preset_menu(p))
         self._fill_preset_menu(p)
 
+        t = mb.addMenu("&Tags")
+        act(t, "tag_editor", "Tag Editor…", lambda: self.tag_editor(self.renamer_audio()), "Ctrl+T")
+        act(t, "album_lookup", "MusicBrainz Album Lookup…", lambda: self.album_lookup(self.renamer_audio()))
+        t.addSeparator()
+        act(t, "tag_to_filename", "Tag → Filename…", lambda: self.tag_filename("tag_to_filename", self.renamer_audio()))
+        act(t, "filename_to_tag", "Filename → Tag…", lambda: self.tag_filename("filename_to_tag", self.renamer_audio()))
+
         b = mb.addMenu("&Batch")
         act(b, "start", "Start Batch", self.start_batch, "Ctrl+R")
         act(b, "undo", "Undo Batch", self.undo_batch, "Ctrl+Z")
@@ -591,6 +601,12 @@ class MainWindow(QMainWindow):
             return path or None
         if kind == "library_folder":
             return QFileDialog.getExistingDirectory(self, args[0] if args else "Select a Folder", last) or None
+        if kind == "image_file":
+            path, _ = QFileDialog.getOpenFileName(self, "Choose a Picture", last, "Pictures (*.jpg *.jpeg *.png)")
+            return path or None
+        if kind == "save_image":
+            path, _ = QFileDialog.getSaveFileName(self, "Save the Cover", args[0], "Pictures (*.jpg *.png)")
+            return path or None
         if kind == "dialog":
             return args[0].exec() == QDialog.DialogCode.Accepted
         if kind == "info":
@@ -808,6 +824,59 @@ class MainWindow(QMainWindow):
         self.refresh()
         self._report(batch, "Renamed")
         return batch
+
+    # ---------------------------------------------------------------- music (the renamer's Tags menu and MUSIC)
+    def renamer_audio(self) -> list[str]:
+        """The renamer's selected music files, or every shown one when none is selected."""
+        from .tags import is_audio
+        rows = self._selected_rows()
+        items = [self.model.items[r] for r in rows if r < len(self.model.items)] if rows else self.shown()
+        return [it.path for it in items if not it.is_dir and is_audio(it.path)]
+
+    def _music_files(self, files: list[str]) -> list[str] | None:
+        if not files:
+            self._ask("error", "No music files: select some in the list (MP3, FLAC, M4A, OGG, Opus …).")
+            return None
+        return files
+
+    def _after_tags(self):
+        for it in self.items:
+            it.forget_metadata()
+        self.refresh()
+        if self.current_section == "music":
+            self.music.show_album()
+
+    def tag_editor(self, files: list[str]):
+        if self._music_files(files):
+            from .music_ui import TagEditor
+            self._ask("dialog", TagEditor(files, self, self))
+            self._after_tags()
+
+    def album_lookup(self, files: list[str]):
+        if self._music_files(files):
+            from .music_ui import AlbumLookup
+            self._ask("dialog", AlbumLookup(files, self, self))
+            self._after_tags()
+
+    def tag_filename(self, mode: str, files: list[str]):
+        if self._music_files(files):
+            from .music_ui import TagFilenameDialog
+            dlg = TagFilenameDialog(mode, files, self, self)
+            if self._ask("dialog", dlg) and dlg.batch is not None and self.current_section == "music":
+                self.music.rescan_album()
+            self._after_tags()
+
+    def record_batch(self, batch: rename.Batch):
+        """A batch the media sections ran (movie, episode, tag -> filename renames): into the history, so Undo Batch
+        takes it back, and the renamer's list follows the files."""
+        by_path = {os.path.normcase(it.path): it for it in self.items}
+        for old, new in batch.renamed:
+            it = by_path.get(os.path.normcase(old))
+            if it is not None:
+                it.moved_to(new)
+        self.history.add(batch)
+        self.last_batch = batch
+        self.refresh()
 
     def undo_batch(self):
         batch = self.history.last_undoable()

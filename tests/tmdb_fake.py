@@ -90,7 +90,23 @@ def _png():
 
 JPEG, PNG = _jpeg(), _png()
 
+MB_RELEASES = {"releases": [{"id": "rel-1", "title": "Night Drive", "score": 100, "date": "2015-06-01",
+                             "track-count": 3, "country": "GB",
+                             "artist-credit": [{"name": "The Signals", "joinphrase": ""}]}]}
+MB_RELEASE = {"title": "Night Drive", "date": "2015-06-01", "artist-credit": [{"name": "The Signals"}],
+              "media": [{"tracks": [
+                  {"number": "1", "title": "Ignition", "length": 200000, "artist-credit": [{"name": "The Signals"}]},
+                  {"number": "2", "title": "Long Road Home", "length": 240000,
+                   "artist-credit": [{"name": "The Signals", "joinphrase": " feat. "}, {"name": "Ana"}]},
+                  {"number": "3", "title": "Lights Out", "length": 180000, "artist-credit": [{"name": "The Signals"}]}]}]}
+MB_RECORDINGS = {"recordings": [{"id": "rec-1", "title": "Ignition", "score": 97,
+                                 "artist-credit": [{"name": "The Signals"}],
+                                 "releases": [{"id": "rel-1", "title": "Night Drive", "date": "2015",
+                                               "media": [{"track": [{"number": "1"}]}]}]}]}
+
 ROUTES = [
+    (r"musicbrainz\.org/ws/2/release/\?", MB_RELEASES), (r"musicbrainz\.org/ws/2/release/rel-1", MB_RELEASE),
+    (r"musicbrainz\.org/ws/2/recording/\?", MB_RECORDINGS),
     (r"/search/movie\?", MATRIX_SEARCH), (r"/movie/603/images", MATRIX_IMAGES), (r"/movie/603\?", MATRIX),
     (r"/search/tv\?", SHOW_SEARCH), (r"/tv/1399/season/1/episode/\d+", EPISODE), (r"/tv/1399/season/1/images",
                                                                                  {"posters": [{"file_path": "/s1.jpg"}]}),
@@ -114,6 +130,8 @@ class FakeWeb:
             return JPEG
         if url.endswith(".png"):
             return PNG
+        if "coverartarchive.org/release/rel-1/" in url:
+            return JPEG
         for pat, answer in ROUTES:
             if re.search(pat, url):
                 return json.dumps(answer).encode()

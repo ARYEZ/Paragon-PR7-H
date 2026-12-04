@@ -44,6 +44,13 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `season_poster_name` in the show's folder), `save_episode` ("<video>.nfo", "<video>-thumb.jpg"),
   `episode_rename_pairs`, `scrape_episodes` (rename first, NFOs under the new names), `capture_frame`),
   `tv_ui.py` (`TVPage` tree, `TVEditor`).
+- Music: `tags.py` (no Qt, mutagen easy keys; `FIELDS`, `read_tags` / `write_tags` (returns fields the format can't
+  hold), MP3 comment registered as COMM and mood as TXXX:MOOD so they survive ID3v2.3, covers by kind
+  (`read_cover` / `write_cover(None = remove)`), `tags_to_name` / `name_to_tags` / `rename_pairs`), `musicbrainz.py`
+  (through `scrapers.fetch`, one request a second for real; `auto_match` = the original's scoring), `music.py`
+  (library scan, cache "music"), `music_ui.py` (`TagEditor` (apply-all writes only `dirty` fields),
+  `TagFilenameDialog`, `MusicBrainzDialog`, `AlbumLookup`, `MusicPage`). The window's `tag_editor` / `album_lookup` /
+  `tag_filename` (Tags menu on `renamer_audio()`), `record_batch` for every media rename.
 - Media, Qt: `work.run(fn, done, failed, owner)` (thread pool, answers on the GUI thread), `media_ui.py` (`Picture`,
   `GenreChips`, `TagChips`, `FoldersDialog`, `MediaSettings`, library folders / custom genres in settings),
   `movies_ui.py` (`MoviesPage`, `MovieEditor`). The window's sections (`SECTIONS`, `show_section`, a QStackedWidget):

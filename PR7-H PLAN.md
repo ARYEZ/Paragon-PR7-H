@@ -15,7 +15,7 @@ Two reference programs, one for each half (the owner's choice):
 | **2** | **0.2.0** | **Movies** (done): movie library folders, title / year from file names, TMDB search and scrape, Kodi `movie.nfo`, the movie renamer (`{title} ({year})`), the movie editor | `TMDBAPI`, `NFOGenerator` / `NFOParser` (movies), `MediaFileParser`, `MovieScraperDialog`, `MovieLibraryDialog`, `MovieEditorDialog`, `LibraryCache` |
 | **3** | **0.3.0** | **Artwork** (done): posters, fanart, logos, clearart, banners from TMDB and Fanart.tv; the image chooser | `FanartTVAPI`, `ImageChooserDialog` |
 | **4** | **0.4.0** | **TV shows** (done): TV library, TMDB TV scrape, `tvshow.nfo` and episode NFOs, season art, episode renaming from the scrape, the TV editor | `TVScraperDialog`, `TVLibraryDialog`, `TVEditorDialog`, TV parts of `NFOGenerator` |
-| 5 | 0.5.0 | **Music**: tag editor panel, tag <-> filename, cover art, MusicBrainz album lookup, music library | `TagManager`, `MusicBrainzAPI`, `TagEditorPanel` / `TagEditorDialog`, `TagFilenameDialog`, `MusicBrainzDialog`, `MusicBrainzAlbumLookup`, `MusicLibraryDialog` |
+| **5** | **0.5.0** | **Music** (done): tag editor panel, tag <-> filename, cover art, MusicBrainz album lookup, music library | `TagManager`, `MusicBrainzAPI`, `TagEditorPanel` / `TagEditorDialog`, `TagFilenameDialog`, `MusicBrainzDialog`, `MusicBrainzAlbumLookup`, `MusicLibraryDialog` |
 | 6 | 0.6.0 | **Harvester**: organize a folder of videos into Kodi show folders with NFOs, monitor a folder, subscriptions, yt-dlp updates | `HarvesterDialog`, `NewShowDialog`, `SubscriptionsDialog`; needs `paragon_harvester.py` (repo `ARYEZ/paragon-Harvester`) |
 | 7 | 0.7.0 | **The rest**: file library, network-share preloading, anything not yet carried over | `FileLibraryDialog`, NFS preload |
 
@@ -26,5 +26,5 @@ each, with the owner's go-ahead).
 
 - **API keys** (stage 2-3): the script asks the user for their own TMDB and Fanart.tv keys. Keep that (keys in Windows
   Credential Manager), never ship a key in the program. Done in 0.2.0 (`keys.py`).
-- **Music overlap** (stage 5): PR7-L is the family's Mp3tag. Stage 5 could link to PR7-L for heavy tag editing and
-  keep only what the publisher workflow needs, or carry the whole tag editor over. The owner decides then.
+- **Music overlap** (stage 5): PR7-L is the family's Mp3tag. Decided by "carry over everything in the script": the
+  whole tag editor came across, and OPEN IN PR7-L hands the files to PR7-L when it's installed.

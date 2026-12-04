@@ -155,6 +155,36 @@ def tv_editor(dlg):
 w.answers["dialog"] = tv_editor
 w.tv.edit_selected()
 
+# MUSIC: stand-in albums of real (silent) MP3s
+from sample_files import mp3  # noqa: E402
+mlib = work / "Music"
+for artist, album, songs, col in (("The Signals", "Night Drive", ["Ignition", "Long Road Home", "Lights Out", "Static",
+                                                                   "Harbour Wall", "Northbound"], (150, 30, 50)),
+                                  ("Glass Harbour", "Paper Moons", ["Tide", "Lantern", "Salt"], (30, 60, 110))):
+    ad = mlib / artist / album
+    ad.mkdir(parents=True)
+    for i, song in enumerate(songs, 1):
+        mp3(ad / f"{i:02d} {song}.mp3", seconds=2, title=song, artist=artist, album=album, tracknumber=str(i),
+            date="2021", genre="Electronic")
+    img = Image.new("RGB", (500, 500), col)
+    ImageDraw.Draw(img).ellipse((120, 120, 380, 380), outline=(240, 120, 40), width=12)
+    img.save(ad / "cover.jpg")
+media_ui.set_library_folders("music", [str(mlib)])
+w.show_section("music")
+settle(1.5)
+w.music.artist_list.setCurrentRow(1)
+settle(1.0)
+shot(w, "music")
+from pr7h.music_ui import TagEditor  # noqa: E402
+te = TagEditor(sorted(str(p) for p in (mlib / "The Signals" / "Night Drive").glob("*.mp3")), w)
+from pr7h import tags as _tags  # noqa: E402
+te.set_cover((mlib / "The Signals" / "Night Drive" / "cover.jpg").read_bytes())
+te.resize(1100, 760)
+te.show()
+settle(.5)
+shot(te, "tag_editor")
+te.close()
+
 from pr7h.artwork_ui import ImageChooser  # noqa: E402
 ch = ImageChooser("movie", 603, "poster", "Quiet Engines")
 ch.resize(1000, 640)

@@ -379,8 +379,7 @@ class TVPage(QWidget):
         lines, errors = [], []
         for s, r in results:
             if r["batch"] is not None:
-                self.window.history.add(r["batch"])
-                self.window.last_batch = r["batch"]
+                self.window.record_batch(r["batch"])
             lines.append(f"{s['name']}: {r['matched']} matched" + (f", {len(r['unmatched'])} not on TMDB"
                                                                   if r["unmatched"] else ""))
             errors += r["errors"]
@@ -404,8 +403,7 @@ class TVPage(QWidget):
         if not self.window._ask("confirm", f"Rename {len(pairs)} file(s)?\n\n{preview}{more}"):
             return
         batch = rename.run(pairs)
-        self.window.history.add(batch)
-        self.window.last_batch = batch
+        self.window.record_batch(batch)
         for s in self.selected_shows():
             self.replace(s)
         if batch.errors:
@@ -1101,8 +1099,7 @@ class TVEditor(QDialog):
         written, errors, batch = result
         self.saved = True
         if batch is not None:
-            self.window.history.add(batch)
-            self.window.last_batch = batch
+            self.window.record_batch(batch)
         if errors:
             self.window._ask("error", f"Saved {len(written)} file(s), but:\n" + "\n".join(errors[:8]))
         self.window.status(f"{d['title']}: saved {len(written)} file(s).")

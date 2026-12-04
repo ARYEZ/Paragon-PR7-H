@@ -401,8 +401,7 @@ class MoviesPage(QWidget):
         if not self.window._ask("confirm", f"Rename {len(pairs)} file(s) and folder(s)?\n\n{preview}{more}"):
             return
         batch = rename.run(pairs)
-        self.window.history.add(batch)
-        self.window.last_batch = batch
+        self.window.record_batch(batch)
         done = {os.path.normcase(a): b for a, b in batch.renamed}
         for m, p in moves:
             video, folder = m["video_file"], m["path"]
@@ -823,8 +822,7 @@ class MovieEditor(QDialog):
             pairs = media.movie_rename_pairs(m, d)
             if pairs:
                 batch = rename.run(pairs)
-                self.window.history.add(batch)
-                self.window.last_batch = batch
+                self.window.record_batch(batch)
                 done = {os.path.normcase(a): b for a, b in batch.renamed}
                 video = done.get(os.path.normcase(self.video), self.video)
                 new_folder = done.get(os.path.normcase(os.path.dirname(self.video)))
