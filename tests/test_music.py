@@ -241,3 +241,43 @@ def test_open_in_tags_hands_the_files_over(window, tmp_path, wait):
     assert wait(lambda: len(window.tags.model.rows) == len(files), timeout=20)
     assert sorted(t.path for t in window.tags.model.rows) == sorted(files)
     window.show_section("renamer")
+
+
+def test_music_details_layout(window, wait, tmp_path):
+    """As MOVIES and TV SHOWS (0.9.3): cover and album info on top, then the landscape, then the fanart; the album
+    folder's own wide pictures win over the artist's; the tracks stay below."""
+    d, _files = _album(tmp_path)
+    artist = d.parent
+    (artist / "fanart.jpg").write_bytes(JPEG)
+    (artist / "landscape.png").write_bytes(PNG)
+    (d / "fanart.jpg").write_bytes(JPEG)                         # the album's own: wins over the artist's
+    scanned = music.artist_entry(str(artist))
+    assert scanned["fanart_path"] == str(artist / "fanart.jpg")
+    assert scanned["albums"][0]["fanart_path"] == str(d / "fanart.jpg")
+    assert scanned["albums"][0]["landscape_path"] == ""
+    media_ui.set_library_folders("music", [str(artist.parent)])
+    window.show_section("music")
+    page = window.music
+    assert wait(lambda: page.a_title.text() == "Night Drive")
+    assert page.fanart.source == str(d / "fanart.jpg")
+    assert page.landscape.source == str(artist / "landscape.png")    # none in the album: the artist's
+    window.resize(1400, 900)
+    window.show()
+    wait(lambda: page.art.height() > 100)
+    top = lambda w: w.mapTo(page, w.rect().topLeft()).y()            # noqa: E731
+    assert top(page.cover) < top(page.landscape) < top(page.fanart) < top(page.tracks)
+    assert abs(page.landscape.width() * 9 - page.landscape.height() * 16) < 20   # 16:9
+    window.show_section("renamer")
+
+
+def test_music_cache_is_rescanned_for_the_new_fields(tmp_path):
+    from pr7h import media
+    media.save_cache("music", str(tmp_path), [{"name": "x"}])
+    assert media.load_cache("music", str(tmp_path)) == [{"name": "x"}]
+    import json
+    p = next(media.cache_dir().glob("music_*.json"))
+    data = json.loads(p.read_text())
+    data["version"] = 1                                          # a cache written before 0.9.3
+    p.write_text(json.dumps(data))
+    assert media.load_cache("music", str(tmp_path)) is None
+    assert media.cache_version("movies") == media.CACHE_VERSION     # movies and TV keep theirs

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.3
+
+- MUSIC: the album's details are laid out as in MOVIES and TV SHOWS: the cover beside the album's name, artist,
+  folder and buttons on the top row, then the **landscape**, then the **fanart** (neither was shown before), then
+  the tracks. The wide pictures are the artist's (`landscape.jpg` / `fanart.jpg` in the artist's folder, as Kodi
+  keeps them); an album folder with its own wins. Drag the line above the tracks to give the pictures or the tracks
+  more room.
+- The music library is scanned once more after updating, to find those pictures. Movie and TV libraries keep their
+  cache.
+
 ## 0.9.2
 
 - TV SHOWS: the details are laid out as in MOVIES: the poster beside the title, plot and ids on the top row, the

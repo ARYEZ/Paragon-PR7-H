@@ -11,6 +11,13 @@ from .files import natural_key
 
 COVERS = ("cover.jpg", "cover.png", "folder.jpg", "folder.png", "album.jpg", "front.jpg", "front.png")
 ARTIST_IMAGES = ("artist.jpg", "artist.png", "folder.jpg")
+# Kodi keeps an artist's wide pictures in the artist's folder; an album folder may have its own, which win.
+FANART = ("fanart.jpg", "fanart.png")
+LANDSCAPE = ("landscape.jpg", "landscape.png")
+
+
+def _first(folder: str, lower: dict, wanted: tuple) -> str:
+    return next((os.path.join(folder, lower[c]) for c in wanted if c in lower), "")
 
 
 def _files(folder: str) -> list[str]:
@@ -26,9 +33,11 @@ def album_entry(folder: str, name: str | None = None, loose: bool = False) -> di
     if not tracks:
         return None
     lower = {f.lower(): f for f in names}
-    cover = next((os.path.join(folder, lower[c]) for c in COVERS if c in lower), "")
+    cover = _first(folder, lower, COVERS)
     return {"name": name or os.path.basename(folder), "path": folder, "loose": loose, "tracks": tracks,
-            "track_count": len(tracks), "has_cover": bool(cover), "cover_path": cover}
+            "track_count": len(tracks), "has_cover": bool(cover), "cover_path": cover,
+            "fanart_path": "" if loose else _first(folder, lower, FANART),
+            "landscape_path": "" if loose else _first(folder, lower, LANDSCAPE)}
 
 
 def artist_entry(folder: str) -> dict | None:
@@ -52,14 +61,15 @@ def artist_entry(folder: str) -> dict | None:
     if not albums:
         return None
     lower = {f.lower(): f for f in _files(folder)}
-    image = next((os.path.join(folder, lower[c]) for c in ARTIST_IMAGES if c in lower), "")
+    image = _first(folder, lower, ARTIST_IMAGES)
+    fanart, landscape = _first(folder, lower, FANART), _first(folder, lower, LANDSCAPE)
     try:
         added = os.path.getmtime(folder)
     except OSError:
         added = 0
     return {"name": os.path.basename(folder), "path": folder, "albums": albums, "album_count": len(albums),
             "track_count": sum(a["track_count"] for a in albums), "has_artist_image": bool(image),
-            "image_path": image, "added": added}
+            "image_path": image, "fanart_path": fanart, "landscape_path": landscape, "added": added}
 
 
 def scan_music(folder: str) -> list[dict]:

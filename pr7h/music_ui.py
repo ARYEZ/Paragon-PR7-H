@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
 
 from . import media, music, musicbrainz, rename, settings, tags, theme, work
 from .files import human_size
-from .media_ui import GenreChips, MediaSettings, Picture, TagChips, field, library_folders
+from .media_ui import GenreChips, MediaSettings, Picture, TagChips, WideArt, field, library_folders
 
 ROLE = Qt.ItemDataRole.UserRole
 TEXT_FIELDS = [("title", 0, 0), ("artist", 1, 0), ("album", 2, 0), ("albumartist", 3, 0), ("composer", 4, 0),
@@ -788,6 +788,13 @@ class MusicPage(QWidget):
         info.addLayout(row)
         head.addLayout(info, 1)
         rl.addLayout(head)
+        # As in MOVIES and TV SHOWS: cover and album on top, then the landscape, then the fanart (the album
+        # folder's own, else the artist's); the tracks share the rest through a splitter.
+        self.art = WideArt()
+        self.landscape, self.fanart = self.art.landscape, self.art.fanart
+        self.art_split = QSplitter(Qt.Orientation.Vertical)
+        self.art_split.setChildrenCollapsible(False)
+        self.art_split.addWidget(self.art)
         self.tracks = QTableWidget(0, 5)
         self.tracks.setHorizontalHeaderLabels(["#", "TITLE", "ARTIST", "TIME", "FILE"])
         self.tracks.verticalHeader().hide()
@@ -800,7 +807,10 @@ class MusicPage(QWidget):
         for c, w in ((0, 40), (2, 160), (3, 60)):
             self.tracks.setColumnWidth(c, w)
         self.tracks.doubleClicked.connect(lambda _i: self.window.tag_editor(self.album_files()))
-        rl.addWidget(self.tracks, 1)
+        self.art_split.addWidget(self.tracks)
+        self.art_split.setStretchFactor(0, 1)
+        self.art_split.setStretchFactor(1, 1)
+        rl.addWidget(self.art_split, 1)
         split.addWidget(right)
         split.setSizes([260, 300, 760])
         lay.addWidget(split, 1)
@@ -893,8 +903,15 @@ class MusicPage(QWidget):
             self.a_title.setText("NO ALBUM SELECTED")
             self.a_meta.setText("")
             self.cover.clear_picture()
+            self.art.clear()
             return
         artist = self.current_artist()
+        for pic, key in ((self.landscape, "landscape_path"), (self.fanart, "fanart_path")):
+            path = al.get(key) or artist.get(key)          # .get: entries from before 0.9.3 have neither
+            if path:
+                pic.show_file(path)
+            else:
+                pic.clear_picture()
         self.a_title.setText(al["name"])
         self.a_meta.setText(f"{artist['name']}   ·   {al['track_count']} tracks\n{al['path']}")
         if al["cover_path"]:

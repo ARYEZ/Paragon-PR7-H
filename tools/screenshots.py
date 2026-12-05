@@ -202,6 +202,10 @@ for artist, album, songs, col in (("The Signals", "Night Drive", ["Ignition", "L
     img = Image.new("RGB", (500, 500), col)
     ImageDraw.Draw(img).ellipse((120, 120, 380, 380), outline=(240, 120, 40), width=12)
     img.save(ad / "cover.jpg")
+    Image.new("RGB", (1280, 720), tuple(c // 2 for c in col)).save(ad.parent / "fanart.jpg")   # the artist's
+    land = Image.new("RGB", (1000, 562), tuple(min(255, c + 40) for c in col))
+    ImageDraw.Draw(land).text((40, 470), artist.upper(), fill=(250, 245, 240))
+    land.save(ad.parent / "landscape.jpg")
 media_ui.set_library_folders("music", [str(mlib)])
 w.show_section("music")
 settle(1.5)

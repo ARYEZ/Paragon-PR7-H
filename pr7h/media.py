@@ -110,6 +110,13 @@ def episode_filename(show: str, season: int, episode: int, title: str, ext: str)
 
 # ------------------------------------------------------------------------------------------------ cache
 CACHE_VERSION = 1
+# A kind whose entries gained fields gets its own version, so only that library is scanned again ("music" 2: the
+# artist's fanart / landscape, 0.9.3).
+KIND_VERSIONS = {"music": 2}
+
+
+def cache_version(kind: str) -> int:
+    return KIND_VERSIONS.get(kind, CACHE_VERSION)
 
 
 def cache_dir() -> Path:
@@ -129,14 +136,14 @@ def load_cache(kind: str, folder: str) -> list | None:
         data = json.loads(_cache_path(kind, folder).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if data.get("version") != CACHE_VERSION or os.path.normcase(data.get("library_path", "")) != \
+    if data.get("version") != cache_version(kind) or os.path.normcase(data.get("library_path", "")) != \
             os.path.normcase(os.path.abspath(folder)):
         return None
     return data.get("items")
 
 
 def save_cache(kind: str, folder: str, items: list) -> None:
-    write_json(_cache_path(kind, folder), {"version": CACHE_VERSION, "library_path": os.path.abspath(folder),
+    write_json(_cache_path(kind, folder), {"version": cache_version(kind), "library_path": os.path.abspath(folder),
                                            "cached_at": datetime.now().isoformat(timespec="seconds"),
                                            "items": items})
 
