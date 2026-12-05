@@ -9,6 +9,8 @@
   are in **Bebas Neue**. Text whose upper and lower case matter stays in Inter: file names, everything you type or
   edit, the rows of every list (names, tag values, the methods' settings), plots and paths. Bebas Neue has capitals
   only, so a change of case would otherwise be invisible.
+- The window fits a 1080p screen again with any method selected: a method's settings scroll in the methods panel
+  (TV Episode's nine settings made the window taller than the screen).
 
 ## 0.9.0
 
