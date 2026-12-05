@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.5
+
+- **The header shows the PR7-H mark alone**, at the left where the word PARAGON was: PARAGON is off every family
+  app's header (the owner's choice). The window's title, the installer and the app's name are unchanged.
+
 ## 0.9.4
 
 - **Check for Updates works when GitHub is asked too often.** GitHub answers its update address only 60 times an
