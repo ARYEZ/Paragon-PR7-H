@@ -116,10 +116,12 @@ class TVPage(QWidget):
         self.d_genres = QLabel("")
         self.d_genres.setStyleSheet(f"color: {theme.LED_ORANGE};")
         self.d_plot = QLabel("")
+        self.d_plot.setProperty("content", "true")       # Inter: a plot's case matters (Bebas Neue has none)
         self.d_plot.setWordWrap(True)
         self.d_flags = QLabel("")
         self.d_flags.setWordWrap(True)
         self.d_path = QLabel("")
+        self.d_path.setProperty("content", "true")
         self.d_path.setProperty("role", "dim")
         self.d_path.setWordWrap(True)
         for w in (self.d_title, self.d_meta, self.d_genres, self.d_plot):

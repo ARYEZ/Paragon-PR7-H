@@ -5,6 +5,10 @@
 - MOVIES: the selected movie's details are laid out poster first. The poster sits beside the title, rating, plot and
   ids on the top row; the **landscape** picture (it had none before) is under them; the fanart is last. Both wide
   pictures grow with the window.
+- The look: PR7-H's own words (menus, buttons, section names, headings, column headings, field labels, the status line)
+  are in **Bebas Neue**. Text whose upper and lower case matter stays in Inter: file names, everything you type or
+  edit, the rows of every list (names, tag values, the methods' settings), plots and paths. Bebas Neue has capitals
+  only, so a change of case would otherwise be invisible.
 
 ## 0.9.0
 

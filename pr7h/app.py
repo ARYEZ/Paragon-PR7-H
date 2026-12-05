@@ -197,7 +197,7 @@ def selftest(folder: str, out: str) -> int:
         except ImportError:
             libs = False
         result.update({"version": __version__, "before": before, "renamed": renamed, "after": after,
-                       "fonts": "Inter" in QFontDatabase.families(), "libraries": libs,
+                       "fonts": all(f in QFontDatabase.families() for f in ("Inter", "Bebas Neue")), "libraries": libs,
                        "tags": _tag_selftest(), "tag_formats_missing": _missing_tag_formats()})
     except Exception as e:  # noqa: BLE001 - reported in the output
         result = {"error": f"{type(e).__name__}: {e}"}

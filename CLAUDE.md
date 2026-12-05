@@ -107,7 +107,11 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
 
 - Theme is PR7-M's (`theme.py` + `main_window.stylesheet` additions: the methods list, START BATCH in the family
   gradient). Colours: the family's only (hues ~318 -> 0 -> 42 deg, pearl and onyx greys); new names in LED orange,
-  problems in meter red; Inter; labels UPPER CASE; file names keep case.
+  problems in meter red; labels UPPER CASE; file names keep case. Fonts (the owner's choice, 0.9.1, PR7-H only):
+  **Bebas Neue** for the app's own words, **Inter** where case means something (file names, inputs, every item
+  view's rows, labels with property content="true": plots, paths); `main_window.font_rules` after `theme.stylesheet`
+  (theme.py stays the family's), painted text in `widgets.Header` / `tagger.widgets` too. Bebas has one weight:
+  no font-weight 600/700 on it.
 - The PR7-H mark: PR7 `Logo.cpp` geometry plus an H (`widgets.H_SHAPE`, bar at 0.4-0.6 clear of the speed cuts);
   icon by `tools/make_icon.py`, wizard art by `tools/make_installer_art.py`. Check visuals with
   `QT_SCALE_FACTOR=2 python tools/screenshots.py OUT`.

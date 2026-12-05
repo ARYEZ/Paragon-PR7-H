@@ -97,6 +97,7 @@ class FilesPage(QWidget):
         lay.setSpacing(10)
         head = QHBoxLayout()
         self.path_label = QLabel(self.folder or "NO FOLDER CHOSEN")
+        self.path_label.setProperty("content", "true")
         self.path_label.setProperty("role", "heading")
         head.addWidget(self.path_label, 1)
         self.refresh_btn = QPushButton("REFRESH")

@@ -144,3 +144,15 @@ def test_details_poster_row_then_landscape_then_fanart(window, wait, tmp_path, w
     page.table.clearSelection()
     page.show_details()
     assert page.d_landscape.text() == "NO LANDSCAPE" and not page.d_landscape.source
+
+
+def test_big_pictures_never_stop_the_window_shrinking(window, wait, tmp_path, web):
+    page, _ = _open_movies(window, wait, tmp_path)
+    window.show_section("movies")
+    window.resize(1900, 1400)
+    wait(lambda: False, 0.3)
+    big = page.d_fanart.height()
+    window.resize(1300, 800)
+    wait(lambda: False, 0.3)
+    assert window.height() == 800 and page.d_fanart.height() < big
+    assert window.minimumSizeHint().height() < 900                     # fits a 1080p screen with room to spare

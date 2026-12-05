@@ -770,6 +770,7 @@ class MusicPage(QWidget):
         self.a_title.setProperty("role", "heading")
         self.a_title.setWordWrap(True)
         self.a_meta = QLabel("")
+        self.a_meta.setProperty("content", "true")       # the album's artist and folder: Inter
         self.a_meta.setProperty("role", "dim")
         self.a_meta.setWordWrap(True)
         info.addWidget(self.a_title)

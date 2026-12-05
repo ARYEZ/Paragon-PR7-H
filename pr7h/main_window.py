@@ -12,7 +12,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSize, Qt, QTimer, 
 from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFont, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QStyledItemDelegate, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
                                QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                QPushButton, QSpinBox, QSplitter, QStackedWidget, QStatusBar, QTableView, QVBoxLayout, QWidget)
 
 from . import __version__, finish, rename, settings, theme
@@ -24,14 +24,48 @@ SECTIONS = [("renamer", "RENAMER"), ("movies", "MOVIES"), ("tv", "TV SHOWS"), ("
             ("files", "FILES"), ("harvester", "HARVESTER")]
 
 
+# The owner's choice (0.9.1): PR7-H's own words (labels, buttons, menus, headings, column headings, the status line)
+# are in Bebas Neue. Text whose case means something stays in Inter, Bebas Neue having no lowercase: file names, what
+# you type or edit, the rows of every list, table and tree (names, tag values, the methods' find text), and labels
+# marked content="true" (plots, paths).
+LABEL_FONT = "Bebas Neue"
+TEXT_FONT = "Inter"
+
+
+def mark_content(label: QLabel) -> QLabel:
+    """A label showing text where case matters (a plot, a path): Inter, not Bebas Neue."""
+    label.setProperty("content", "true")
+    return label
+
+
+def font_rules() -> str:
+    b, i = LABEL_FONT, TEXT_FONT
+    return f"""
+* {{ font-family: "{b}"; font-size: 15px; }}
+QPushButton {{ font-size: 15px; font-weight: 400; letter-spacing: 0.8px; }}
+QCheckBox, QRadioButton {{ font-size: 15px; }}
+QHeaderView::section {{ font-size: 14px; font-weight: 400; letter-spacing: 0.8px; }}
+QGroupBox {{ font-size: 16px; font-weight: 400; }}
+QLabel[role="field"] {{ font-size: 14px; font-weight: 400; letter-spacing: 0.8px; }}
+QLabel[role="heading"] {{ font-size: 22px; font-weight: 400; letter-spacing: 0.6px; }}
+QLabel[role="ok"] {{ font-weight: 400; }}
+QStatusBar, QStatusBar QLabel {{ font-size: 15px; }}
+QMenuBar, QMenu {{ font-size: 15px; letter-spacing: 0.5px; }}
+QLineEdit, QSpinBox, QTextEdit, QComboBox[editable="true"], QTableView, QListView, QTreeView, QListWidget,
+QComboBox[editable="true"] QAbstractItemView, QLabel[content="true"] {{ font-family: "{i}"; font-size: 13px; }}
+QComboBox QAbstractItemView {{ font-family: "{b}"; font-size: 15px; }}
+QComboBox[editable="true"] QAbstractItemView {{ font-family: "{i}"; font-size: 13px; }}
+"""
+
+
 def stylesheet() -> str:
-    return theme.stylesheet() + f"""
+    return theme.stylesheet() + font_rules() + f"""
 QListWidget#methods {{ background: {theme.BACKGROUND}; border: 1px solid {theme.PANEL_EDGE}; border-radius: 6px; }}
 QListWidget#methods::item {{ padding: 6px 4px; border-bottom: 1px solid {theme.PANEL_EDGE}; }}
 QListWidget#methods::item:selected {{ background: {theme.qss_gradient(theme.LIT, 0.22)};
     color: {'#FFFFFF' if theme.FINISH == 'obsidian' else theme.TEXT}; }}
 QPushButton#start {{ background: {theme.qss_gradient(theme.LIT)}; color: #FFFFFF; border: 1px solid #000000;
-    padding: 8px 22px; font-weight: 700; letter-spacing: 1px; }}
+    padding: 8px 22px; font-weight: 400; font-size: 17px; letter-spacing: 1.2px; }}
 QPushButton#start:hover {{ background: {theme.qss_gradient(theme.LIT * 1.08)}; }}
 QPushButton#start:disabled {{ background: {theme.BUTTON}; color: rgba(232,232,234,0.4); border: 1px solid {theme.PANEL_EDGE}; }}
 QPushButton#section {{ padding: 6px 16px; border-radius: 4px; letter-spacing: 1px; }}
@@ -531,7 +565,15 @@ class MainWindow(QMainWindow):
         line.setObjectName("gap")
         ll.addWidget(line)
         self.editor = MethodEditor(self._method_edited, ask=self._ask)
-        ll.addWidget(self.editor, 3)
+        # in a scroll area: a long method (TV Episode has nine settings) scrolls here instead of making the window
+        # taller than the screen
+        self.editor_scroll = QScrollArea()
+        self.editor_scroll.setWidget(self.editor)
+        self.editor_scroll.setWidgetResizable(True)
+        self.editor_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.editor_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.editor_scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        ll.addWidget(self.editor_scroll, 3)
         left.setMinimumWidth(340)
         split.addWidget(left)
         self.methods_panel = left

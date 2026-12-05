@@ -41,6 +41,7 @@ def installed():
     p = []
     exe = APP / "PR7-H.exe"
     for f in (exe, APP / "unins000.exe", APP / "_internal" / "pr7h" / "fonts" / "Inter-Regular.ttf",
+              APP / "_internal" / "pr7h" / "fonts" / "BebasNeue-Regular.ttf",
               APP / "_internal" / "pr7h" / "icons" / "app.ico"):
         check(f.is_file(), f"file {f}", p)
     check(SHORTCUT.is_file(), "Start menu shortcut", p)
@@ -63,7 +64,7 @@ def installed():
         check(got.get("renamed") == ["ALPHA_01.txt", "BETA_02.txt", "GAMMA_03.txt"],
               f"PR7-H.exe renames files ({got})", p)
         check(got.get("after") == ["alpha.txt", "beta.txt", "gamma.txt"], "and undoes it", p)
-        check(got.get("fonts") is True, "Inter fonts", p)
+        check(got.get("fonts") is True, "Inter and Bebas Neue fonts", p)
         check(got.get("libraries") is True, "mutagen and Pillow are in the build", p)
         check(got.get("tags") == "PR7-H selftest", f"TAGS' engine writes and reads a tag ({got.get('tags')})", p)
         check(got.get("tag_formats_missing") == [], f"every mutagen format is in the build ({got.get('tag_formats_missing')})", p)

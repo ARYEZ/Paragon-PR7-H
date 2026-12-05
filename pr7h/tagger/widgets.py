@@ -209,7 +209,7 @@ class KeyButton(QAbstractButton):
                       colour, 1.7)
             return
         draw_icon(p, self.icon_name, QRectF(face.center().x() - 11, face.top() + 7, 22, 22), colour, 1.7)
-        f = QFont("Inter", 1); f.setPixelSize(10); f.setWeight(QFont.DemiBold)
+        f = QFont("Bebas Neue", 1); f.setPixelSize(13); f.setLetterSpacing(QFont.AbsoluteSpacing, 0.6)
         p.setFont(f); p.setPen(colour)
         p.drawText(QRectF(face.left(), face.bottom() - 19, face.width(), 15), Qt.AlignCenter, self.label)
 
