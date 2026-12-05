@@ -1,6 +1,6 @@
 """The MOVIES section, laid out the way tinyMediaManager's movie view is: the library's movies in a list on the left
-(title, year, and whether each has an NFO, poster, fanart, logo), the selected movie's details on the right (fanart,
-poster, plot, ids), and SCRAPE / EDIT / RENAME for the selected movies. The Movie Editor (the original's
+(title, year, and whether each has an NFO, poster, fanart, logo), the selected movie's details on the right (poster
+and plot, ids on top, then its landscape, then its fanart), and SCRAPE / EDIT / RENAME for the selected movies. The Movie Editor (the original's
 MovieEditorDialog) searches TMDB, shows every field, and writes the NFO and artwork.
 
 Fixes from the original: every field you can edit is saved (IMDB / TMDB id, sort title, set, writer, trailer were
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, QUrl
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
@@ -153,8 +153,10 @@ class MoviesPage(QWidget):
         box.setObjectName("panel")
         lay = QVBoxLayout(box)
         lay.setContentsMargins(14, 12, 14, 12)
-        self.d_fanart = Picture(560, 200, "NO FANART")
-        lay.addWidget(self.d_fanart, 0, Qt.AlignmentFlag.AlignHCenter)
+        lay.setSpacing(10)
+        # poster and details on top, then the landscape, then the fanart: both 16:9, sized to the room left (_fit_art)
+        self.d_landscape = Picture(356, 200, "NO LANDSCAPE")
+        self.d_fanart = Picture(356, 200, "NO FANART")
         row = QHBoxLayout()
         self.d_poster = Picture(170, 250, "NO POSTER")
         row.addWidget(self.d_poster, 0, Qt.AlignmentFlag.AlignTop)
@@ -181,7 +183,17 @@ class MoviesPage(QWidget):
         info.addWidget(self.d_path)
         info.addStretch(1)
         row.addLayout(info, 1)
-        lay.addLayout(row, 1)
+        lay.addLayout(row)
+        self.d_art = QWidget()                             # the two wide pictures, one above the other
+        art = QVBoxLayout(self.d_art)
+        art.setContentsMargins(0, 0, 0, 0)
+        art.setSpacing(10)
+        art.addWidget(self.d_landscape, 0, Qt.AlignmentFlag.AlignHCenter)
+        art.addWidget(self.d_fanart, 0, Qt.AlignmentFlag.AlignHCenter)
+        art.addStretch(1)
+        self.d_art.setMinimumHeight(0)
+        self.d_art.installEventFilter(self)
+        lay.addWidget(self.d_art, 1)
         keys_row = QHBoxLayout()
         self.edit_btn = QPushButton("OPEN EDITOR")
         self.edit_btn.clicked.connect(self.edit_selected)
@@ -278,6 +290,7 @@ class MoviesPage(QWidget):
             for w in (self.d_meta, self.d_genres, self.d_plot, self.d_path, self.d_flags):
                 w.setText("")
             self.d_poster.clear_picture()
+            self.d_landscape.clear_picture()
             self.d_fanart.clear_picture()
             return
         self.d_title.setText(f"{m['name']} ({m['year']})" if m.get("year") else m["name"])
@@ -301,7 +314,22 @@ class MoviesPage(QWidget):
                                         for k in ("nfo", "poster", "fanart", "landscape", "logo", "clearart",
                                                   "banner", "disc")))
         self.d_poster.show_file(m.get("poster_path"))
+        self.d_landscape.show_file(m.get("landscape_path"))
         self.d_fanart.show_file(m.get("fanart_path"))
+
+    def eventFilter(self, obj, event):
+        if obj is getattr(self, "d_art", None) and event.type() == QEvent.Type.Resize:
+            self._fit_art()
+        return super().eventFilter(obj, event)
+
+    def _fit_art(self):
+        """Landscape and fanart as large as the panel allows: each 16:9, together no taller than the room under the
+        poster row."""
+        room_w, room_h = self.d_art.width(), self.d_art.height()
+        h = max(40, min((room_h - 10) // 2, room_w * 9 // 16))
+        w = h * 16 // 9
+        for pic in (self.d_landscape, self.d_fanart):
+            pic.fit(w, h)
 
     # ---------------------------------------------------------------- actions
     def settings(self):

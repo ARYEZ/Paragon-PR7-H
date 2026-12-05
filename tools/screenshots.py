@@ -117,6 +117,9 @@ for i, (title, year, col) in enumerate(films):
             dr.line([(0, k), (500, k)], fill=tuple(min(255, c + k // 8) for c in col))
         img.save(d / "poster.jpg")
         Image.new("RGB", (1280, 720), tuple(c // 2 for c in col)).save(d / "fanart.jpg")
+        land = Image.new("RGB", (1000, 562), tuple(min(255, c + 40) for c in col))       # Kodi's landscape: 16:9
+        ImageDraw.Draw(land).rectangle([60, 380, 940, 470], fill=(250, 248, 245))
+        land.save(d / "landscape.jpg")
         nfo.write(str(d / f"{title}.nfo"), nfo.movie_nfo({
             "id": 1000 + i, "title": title, "year": str(year), "runtime": 96 + i * 7, "vote_average": 6.8 + i / 5,
             "genres": [["Drama", "Mystery"], ["Science Fiction", "Thriller"], ["Adventure"], ["Romance"],

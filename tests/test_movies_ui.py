@@ -118,3 +118,29 @@ def test_rename_from_library(window, wait, tmp_path, web):
     page.table.selectRow(0)
     page.rename_selected()
     assert sorted(p.name for p in (lib / "Heat (1995)").iterdir()) == ["Heat (1995).mkv", "Heat (1995).nfo"]
+
+
+def test_details_poster_row_then_landscape_then_fanart(window, wait, tmp_path, web):
+    """The owner's order: poster and info on top, the landscape under them, the fanart last; both wide pictures 16:9
+    and as large as the panel's room allows."""
+    from PIL import Image
+    heat = _lib(tmp_path) / "Heat (1995)"
+    for name, size in (("poster.jpg", (500, 750)), ("landscape.jpg", (1000, 562)), ("fanart.jpg", (1280, 720))):
+        Image.new("RGB", size, (90, 20, 40)).save(heat / name)
+    media_ui.set_library_folders("movie", [str(heat.parent)])
+    window.show_section("movies")
+    page = window.movies
+    assert wait(lambda: len(page.movies) == 2)
+    page.table.selectRow(0)
+    window.resize(1600, 1000)
+    wait(lambda: False, 0.3)
+    top = lambda w: w.mapTo(page, w.rect().topLeft()).y()  # noqa: E731
+    assert top(page.d_poster) < top(page.d_landscape) < top(page.d_fanart)
+    assert top(page.d_landscape) >= top(page.d_poster) + page.d_poster.height()        # below the poster row
+    assert page.d_landscape.source.endswith("landscape.jpg") and page.d_fanart.source.endswith("fanart.jpg")
+    w, h = page.d_fanart.width(), page.d_fanart.height()
+    assert page.d_landscape.size() == page.d_fanart.size() and abs(w * 9 - h * 16) <= 16 and h > 200
+    assert top(page.d_fanart) + h <= top(page.edit_btn)                                  # the buttons stay in view
+    page.table.clearSelection()
+    page.show_details()
+    assert page.d_landscape.text() == "NO LANDSCAPE" and not page.d_landscape.source

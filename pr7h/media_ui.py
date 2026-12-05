@@ -138,6 +138,14 @@ class Picture(QLabel):
         else:
             self.clear_picture()
 
+    def fit(self, w: int, h: int):
+        """A new box size (the MOVIES panel sizes its wide pictures to the room it has); the picture is scaled again."""
+        if (w, h) == (self.width(), self.height()):
+            return
+        self.setFixedSize(max(1, w), max(1, h))
+        if self._pix is not None:
+            self._show(self._pix)
+
     def show_url(self, url: str):
         if not url:
             self.clear_picture()

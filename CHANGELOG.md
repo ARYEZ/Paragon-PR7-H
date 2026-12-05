@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+- MOVIES: the selected movie's details are laid out poster first. The poster sits beside the title, rating, plot and
+  ids on the top row; the **landscape** picture (it had none before) is under them; the fanart is last. Both wide
+  pictures grow with the window.
+
 ## 0.9.0
 
 The renamer now has the rest of Advanced Renamer:
