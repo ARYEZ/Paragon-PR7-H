@@ -159,3 +159,30 @@ def test_missing_season_skipped(tmp_path, web):
     from pr7h.scrapers import ScrapeError
     with pytest.raises(ScrapeError):
         tv.fetch_seasons(TMDB("k"), 1399, [7])
+
+
+def test_details_poster_row_then_landscape_then_fanart(window, wait, tmp_path, web):
+    """As MOVIES (the owner's order): poster and info on top, the landscape under them, the fanart last. An episode
+    shows its own thumb in the landscape's place, the show's fanart under it."""
+    from PIL import Image
+    lib, got = _show(tmp_path)
+    for name, size in (("poster.jpg", (500, 750)), ("landscape.jpg", (1000, 562)), ("fanart.jpg", (1280, 720)),
+                       ("Season 1/got.s01e02.720p-thumb.jpg", (640, 360))):
+        Image.new("RGB", size, (20, 40, 90)).save(got / name)
+    media_ui.set_library_folders("tv", [str(lib)])
+    window.show_section("tv")
+    page = window.tv
+    assert wait(lambda: len(page.shows) == 1)
+    window.resize(1600, 1000)
+    t = page.tree
+    t.setCurrentItem(t.topLevelItem(0))
+    wait(lambda: False, 0.3)
+    top = lambda w: w.mapTo(page, w.rect().topLeft()).y()  # noqa: E731
+    assert top(page.d_poster) + page.d_poster.height() <= top(page.d_landscape) < top(page.d_fanart)
+    assert page.d_landscape.source.endswith("landscape.jpg") and page.d_fanart.source.endswith("fanart.jpg")
+    assert page.d_landscape.size() == page.d_fanart.size() and page.d_fanart.height() > 200
+    t.setCurrentItem(t.topLevelItem(0).child(0).child(1))                            # S01E02, which has a thumb
+    assert page.d_landscape.source.endswith("got.s01e02.720p-thumb.jpg")
+    assert page.d_fanart.source.endswith("fanart.jpg") and page.d_poster.source.endswith("poster.jpg")
+    t.setCurrentItem(t.topLevelItem(0).child(0).child(0))                            # S01E01: no thumb
+    assert page.d_landscape.source.endswith("landscape.jpg")

@@ -156,3 +156,15 @@ def test_big_pictures_never_stop_the_window_shrinking(window, wait, tmp_path, we
     wait(lambda: False, 0.3)
     assert window.height() == 800 and page.d_fanart.height() < big
     assert window.minimumSizeHint().height() < 900                     # fits a 1080p screen with room to spare
+
+
+def test_details_follow_the_movie_last_clicked(window, wait, tmp_path, web):
+    from PySide6.QtCore import QItemSelectionModel
+    page, _ = _open_movies(window, wait, tmp_path)
+    page.table.selectRow(1)                                            # the matrix
+    sm = page.table.selectionModel()
+    sm.setCurrentIndex(page.table.model().index(0, 0),                  # Ctrl-click Heat: both selected
+                       QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+    assert len(page.selected()) == 2 and page.d_title.text() == "Heat (1995)"
+    sm.setCurrentIndex(page.table.model().index(1, 0), QItemSelectionModel.SelectionFlag.NoUpdate)
+    assert page.d_title.text().lower().startswith("the matrix")

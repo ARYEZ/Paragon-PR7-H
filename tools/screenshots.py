@@ -160,6 +160,10 @@ for title, year, n in (("The Northern Line", 2022, 8), ("Harbour Lights", 2019, 
         for e in range(1, n + 1):
             (sd / f"{title.lower().replace(' ', '.')}.s{season:02d}e{e:02d}.mkv").write_text("x")
     Image.new("RGB", (500, 750), (30, 40, 90)).save(tvlib / f"{title} ({year})" / "poster.jpg")
+    land = Image.new("RGB", (1000, 562), (60, 70, 120))
+    ImageDraw.Draw(land).rectangle([60, 380, 940, 470], fill=(250, 248, 245))
+    land.save(tvlib / f"{title} ({year})" / "landscape.jpg")
+    Image.new("RGB", (1280, 720), (20, 26, 60)).save(tvlib / f"{title} ({year})" / "fanart.jpg")
 nfo.write(str(tvlib / "Harbour Lights (2019)" / "tvshow.nfo"), nfo.tvshow_nfo({
     "id": 1399, "title": "Harbour Lights", "year": "2019", "status": "Ended", "genres": ["Drama"],
     "networks": ["Channel 7"], "overview": "A stand-in plot: a harbour, its lights, and the people who keep them on."}))

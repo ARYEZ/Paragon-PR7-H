@@ -166,6 +166,34 @@ class Picture(QLabel):
         super().mousePressEvent(e)
 
 
+class WideArt(QWidget):
+    """The landscape over the fanart, under a details panel's poster row (MOVIES, TV SHOWS): both 16:9, as large as
+    the room allows, together no taller than it. They start small and the widget's minimum is 1 x 1, so neither ever
+    makes the window taller or stops it shrinking."""
+
+    def __init__(self, top_empty: str = "NO LANDSCAPE", bottom_empty: str = "NO FANART", parent=None):
+        super().__init__(parent)
+        self.landscape = Picture(160, 90, top_empty)
+        self.fanart = Picture(160, 90, bottom_empty)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        lay.addWidget(self.landscape, 0, Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(self.fanart, 0, Qt.AlignmentFlag.AlignHCenter)
+        lay.addStretch(1)
+        self.setMinimumSize(1, 1)                       # not 0, which means "the layout's minimum"
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        h = max(40, min((self.height() - 10) // 2, self.width() * 9 // 16))
+        for pic in (self.landscape, self.fanart):
+            pic.fit(h * 16 // 9, h)
+
+    def clear(self):
+        self.landscape.clear_picture()
+        self.fanart.clear_picture()
+
+
 class FlowLayout(QLayout):
     """Lays its widgets out in rows, wrapping like words (Qt's flow layout example)."""
 

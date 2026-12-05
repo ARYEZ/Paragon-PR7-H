@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, Qt, QTimer, QUrl
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QWidget)
 
 from . import art, keys, media, nfo, rename, settings, theme, work
-from .media_ui import (CERTIFICATIONS, GenreChips, MediaSettings, Picture, TagChips, art_url, field,
+from .media_ui import (CERTIFICATIONS, GenreChips, MediaSettings, Picture, TagChips, WideArt, art_url, field,
                        library_folders, set_library_folders)
 
 FLAG_COLUMNS = ("has_nfo", "has_poster", "has_fanart", "has_logo")
@@ -143,6 +143,7 @@ class MoviesPage(QWidget):
             if c:
                 self.table.setColumnWidth(c, w)
         self.table.selectionModel().selectionChanged.connect(lambda *_: self.show_details())
+        self.table.selectionModel().currentChanged.connect(lambda *_: self.show_details())
         self.table.doubleClicked.connect(lambda _i: self.edit_selected())
         split.addWidget(self.table)
         split.addWidget(self._details())
@@ -155,8 +156,6 @@ class MoviesPage(QWidget):
         lay.setContentsMargins(14, 12, 14, 12)
         lay.setSpacing(10)
         # poster and details on top, then the landscape, then the fanart: both 16:9, sized to the room left (_fit_art)
-        self.d_landscape = Picture(160, 90, "NO LANDSCAPE")     # small to start: they never make the window taller
-        self.d_fanart = Picture(160, 90, "NO FANART")
         row = QHBoxLayout()
         self.d_poster = Picture(170, 250, "NO POSTER")
         row.addWidget(self.d_poster, 0, Qt.AlignmentFlag.AlignTop)
@@ -186,15 +185,8 @@ class MoviesPage(QWidget):
         info.addStretch(1)
         row.addLayout(info, 1)
         lay.addLayout(row)
-        self.d_art = QWidget()                             # the two wide pictures, one above the other
-        art = QVBoxLayout(self.d_art)
-        art.setContentsMargins(0, 0, 0, 0)
-        art.setSpacing(10)
-        art.addWidget(self.d_landscape, 0, Qt.AlignmentFlag.AlignHCenter)
-        art.addWidget(self.d_fanart, 0, Qt.AlignmentFlag.AlignHCenter)
-        art.addStretch(1)
-        self.d_art.setMinimumSize(1, 1)                    # not 0 (= "use the layout's"): the window can shrink again
-        self.d_art.installEventFilter(self)
+        self.d_art = WideArt()                             # then the landscape, then the fanart
+        self.d_landscape, self.d_fanart = self.d_art.landscape, self.d_art.fanart
         lay.addWidget(self.d_art, 1)
         keys_row = QHBoxLayout()
         self.edit_btn = QPushButton("OPEN EDITOR")
@@ -285,6 +277,10 @@ class MoviesPage(QWidget):
     def show_details(self):
         sel = self.selected()
         m = sel[0] if sel else None
+        cur = self.table.currentIndex()                     # the one last clicked, with Ctrl-click too
+        sm = self.table.selectionModel()
+        if cur.isValid() and sm is not None and sm.isRowSelected(cur.row()) and cur.row() < len(self.shown):
+            m = self.shown[cur.row()]
         for b in (self.edit_btn, self.open_btn, self.rescan_btn, self.renamer_btn):
             b.setEnabled(m is not None)
         if m is None:
@@ -292,8 +288,7 @@ class MoviesPage(QWidget):
             for w in (self.d_meta, self.d_genres, self.d_plot, self.d_path, self.d_flags):
                 w.setText("")
             self.d_poster.clear_picture()
-            self.d_landscape.clear_picture()
-            self.d_fanart.clear_picture()
+            self.d_art.clear()
             return
         self.d_title.setText(f"{m['name']} ({m['year']})" if m.get("year") else m["name"])
         meta = []
@@ -318,20 +313,6 @@ class MoviesPage(QWidget):
         self.d_poster.show_file(m.get("poster_path"))
         self.d_landscape.show_file(m.get("landscape_path"))
         self.d_fanart.show_file(m.get("fanart_path"))
-
-    def eventFilter(self, obj, event):
-        if obj is getattr(self, "d_art", None) and event.type() == QEvent.Type.Resize:
-            self._fit_art()
-        return super().eventFilter(obj, event)
-
-    def _fit_art(self):
-        """Landscape and fanart as large as the panel allows: each 16:9, together no taller than the room under the
-        poster row."""
-        room_w, room_h = self.d_art.width(), self.d_art.height()
-        h = max(40, min((room_h - 10) // 2, room_w * 9 // 16))
-        w = h * 16 // 9
-        for pic in (self.d_landscape, self.d_fanart):
-            pic.fit(w, h)
 
     # ---------------------------------------------------------------- actions
     def settings(self):

@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import art, keys, media, nfo, rename, settings, theme, tv, work
-from .media_ui import CERTIFICATIONS, GenreChips, MediaSettings, Picture, TagChips, art_url, field, library_folders
+from .media_ui import (CERTIFICATIONS, GenreChips, MediaSettings, Picture, TagChips, WideArt, art_url, field,
+                       library_folders)
 
 STATUSES = ["", "Returning Series", "Continuing", "Ended", "Canceled", "In Production", "Planned"]
 ROLE = Qt.ItemDataRole.UserRole
@@ -91,6 +92,7 @@ class TVPage(QWidget):
         for c, w in ((1, 80), (2, 50), (3, 60), (4, 60), (5, 60)):
             self.tree.setColumnWidth(c, w)
         self.tree.itemSelectionChanged.connect(self.show_details)
+        self.tree.currentItemChanged.connect(lambda *_: self.show_details())
         self.tree.itemDoubleClicked.connect(lambda _i, _c: self.edit_selected())
         split.addWidget(self.tree)
         split.addWidget(self._details())
@@ -101,8 +103,8 @@ class TVPage(QWidget):
         box.setObjectName("panel")
         lay = QVBoxLayout(box)
         lay.setContentsMargins(14, 12, 14, 12)
-        self.d_fanart = Picture(560, 200, "NO FANART")
-        lay.addWidget(self.d_fanart, 0, Qt.AlignmentFlag.AlignHCenter)
+        lay.setSpacing(10)
+        # as MOVIES: poster and details on top, then the landscape (an episode's thumb), then the fanart
         row = QHBoxLayout()
         self.d_poster = Picture(170, 250, "NO POSTER")
         row.addWidget(self.d_poster, 0, Qt.AlignmentFlag.AlignTop)
@@ -131,7 +133,10 @@ class TVPage(QWidget):
         info.addWidget(self.d_path)
         info.addStretch(1)
         row.addLayout(info, 1)
-        lay.addLayout(row, 1)
+        lay.addLayout(row)
+        self.d_art = WideArt()
+        self.d_landscape, self.d_fanart = self.d_art.landscape, self.d_art.fanart
+        lay.addWidget(self.d_art, 1)
         keys_row = QHBoxLayout()
         self.edit_btn = QPushButton("OPEN EDITOR")
         self.edit_btn.clicked.connect(self.edit_selected)
@@ -245,7 +250,9 @@ class TVPage(QWidget):
 
     def show_details(self):
         items = self.tree.selectedItems()
-        d = items[0].data(0, ROLE) if items else None
+        cur = self.tree.currentItem()
+        item = cur if cur is not None and cur.isSelected() else (items[0] if items else None)
+        d = item.data(0, ROLE) if item is not None else None      # the one last clicked, with Ctrl-click too
         s = self._show(d[1]) if d else None
         for b in (self.edit_btn, self.open_btn, self.rescan_btn, self.renamer_btn):
             b.setEnabled(s is not None)
@@ -254,7 +261,7 @@ class TVPage(QWidget):
             for w in (self.d_meta, self.d_genres, self.d_plot, self.d_flags, self.d_path):
                 w.setText("")
             self.d_poster.clear_picture()
-            self.d_fanart.clear_picture()
+            self.d_art.clear()
             return
         if d[0] == "episode":
             e = next((e for e in s["episodes"] if e["file"] == d[2]), None)
@@ -265,8 +272,9 @@ class TVPage(QWidget):
                 self.d_plot.setText(e.get("plot", ""))
                 self.d_flags.setText(f"{'✓' if e['has_nfo'] else '✗'} NFO   {'✓' if e['has_thumb'] else '✗'} THUMB")
                 self.d_path.setText(e["file"])
-                self.d_fanart.show_file(e["thumb_path"] or s.get("fanart_path"))
                 self.d_poster.show_file(s.get("poster_path"))
+                self.d_landscape.show_file(e["thumb_path"] or s.get("landscape_path"))   # the episode's own still
+                self.d_fanart.show_file(s.get("fanart_path"))
                 return
         self.d_title.setText(f"{s['name']} ({s['year']})" if s.get("year") else s["name"])
         meta = [f"{s['episode_count']} episodes", f"{len(s['seasons'])} season(s)"]
@@ -290,6 +298,7 @@ class TVPage(QWidget):
                              f"\n{s['episodes_with_nfo']} of {s['episode_count']} episodes have an NFO")
         self.d_path.setText(s["path"])
         self.d_poster.show_file(s.get("poster_path"))
+        self.d_landscape.show_file(s.get("landscape_path"))
         self.d_fanart.show_file(s.get("fanart_path"))
 
     # ---------------------------------------------------------------- actions

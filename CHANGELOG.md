@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2
+
+- TV SHOWS: the details are laid out as in MOVIES: the poster beside the title, plot and ids on the top row, the
+  **landscape** under them (it was never shown before), the fanart last; both grow with the window. With an episode
+  selected, its own thumb takes the landscape's place (the show's landscape when it has none).
+- MOVIES and TV SHOWS: with several selected (Ctrl-click), the details show the one you clicked last, not the first
+  in the list.
+
 ## 0.9.1
 
 - MOVIES: the selected movie's details are laid out poster first. The poster sits beside the title, rating, plot and
