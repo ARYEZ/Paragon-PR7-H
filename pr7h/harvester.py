@@ -57,16 +57,35 @@ def tools_dir():
 
 
 def ytdlp() -> str | None:
-    """yt-dlp: PR7-H's own copy (GET YT-DLP puts one in its data folder), else one on PATH."""
+    """yt-dlp: PR7-H's own copy (the YT-DLP button puts one in its data folder), else one on PATH."""
     own = tools_dir() / ("yt-dlp.exe" if sys.platform == "win32" else "yt-dlp")
     if own.is_file():
         return str(own)
     return shutil.which("yt-dlp")
 
 
+def deno() -> str | None:
+    """Deno, the JavaScript runtime yt-dlp needs for YouTube (it solves YouTube's player challenges; without one,
+    formats go missing and downloads fail): PR7-H's own copy (the YT-DLP button fetches it too), else one on PATH."""
+    own = tools_dir() / ("deno.exe" if sys.platform == "win32" else "deno")
+    if own.is_file():
+        return str(own)
+    return shutil.which("deno")
+
+
+def tool_env() -> dict:
+    """yt-dlp's environment: PR7-H's tools folder first on PATH (so yt-dlp finds the Deno fetched there, as it looks
+    for Deno on PATH), and UTF-8 output (Windows' console code page turned "you're" into "you�re")."""
+    env = dict(os.environ)
+    env["PATH"] = str(tools_dir()) + os.pathsep + env.get("PATH", "")
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
 def _run(cmd, timeout=60):
     return RUN(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-               creationflags=NO_WINDOW)
+               creationflags=NO_WINDOW, env=tool_env())
 
 
 def check_environment() -> dict:
@@ -77,9 +96,10 @@ def check_environment() -> dict:
             version = _run([exe, "--version"], 20).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             version = ""
-    js = next((n for n in ("deno", "node", "bun") if shutil.which(n)), "")
+    own_deno = deno()
+    js = "deno" if own_deno else next((n for n in ("node", "bun") if shutil.which(n)), "")
     return {"yt_dlp": version, "yt_dlp_path": exe or "", "ffmpeg": bool(shutil.which("ffmpeg")),
-            "js_runtime": js, "js_runtime_path": shutil.which(js) if js else ""}
+            "js_runtime": js, "js_runtime_path": own_deno or (shutil.which(js) if js else "")}
 
 
 def environment_warning(env: dict) -> str:
@@ -89,7 +109,7 @@ def environment_warning(env: dict) -> str:
     if not env.get("ffmpeg"):
         missing.append("ffmpeg missing")
     if not env.get("js_runtime"):
-        missing.append("no JS runtime (audio-only / 403 likely)")
+        missing.append("no Deno (YouTube needs it: YT-DLP gets it)")
     return ("⚠ " + " · ".join(missing)) if missing else "✓ tools OK"
 
 
@@ -130,11 +150,53 @@ def get_ytdlp(fetch=None, log_cb=None) -> str:
     return str(target)
 
 
+DENO_ASSET = {"win32": "deno-x86_64-pc-windows-msvc.zip", "darwin": "deno-aarch64-apple-darwin.zip"}.get(
+    sys.platform, "deno-x86_64-unknown-linux-gnu.zip")
+
+
+def get_deno(fetch=None, log_cb=None) -> str:
+    """Download Deno's own build (one program in a zip, from its GitHub releases) into PR7-H's tools folder, where
+    yt-dlp finds it (tool_env)."""
+    import io
+    import zipfile
+    url = "https://github.com/denoland/deno/releases/latest/download/" + DENO_ASSET
+    name = "deno.exe" if sys.platform == "win32" else "deno"
+    target = tools_dir() / name
+    (log_cb or log)(f"Downloading {url}")
+    if fetch is None:
+        req = urllib.request.Request(url, headers={"User-Agent": "Paragon-PR7-H"})
+        with urllib.request.urlopen(req, timeout=300) as r:  # noqa: S310 - fixed https service
+            data = r.read()
+    else:
+        data = fetch(url)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        member = next(n for n in z.namelist() if os.path.basename(n) == name)
+        tmp = str(target) + ".part"
+        with z.open(member) as src, open(tmp, "wb") as fh:
+            shutil.copyfileobj(src, fh)
+    os.replace(tmp, target)
+    if sys.platform != "win32":
+        os.chmod(target, 0o755)
+    return str(target)
+
+
+def get_tools(log_cb=None) -> None:
+    """The YT-DLP button: yt-dlp, and Deno when there's none (YouTube needs a JavaScript runtime since late 2025)."""
+    out = log_cb or log
+    if not ytdlp():
+        get_ytdlp(log_cb=out)
+    if not deno():
+        try:
+            get_deno(log_cb=out)
+        except Exception as e:  # noqa: BLE001 - yt-dlp still works for sites that don't need it
+            out(f"Deno couldn't be downloaded ({e}). YouTube downloads may fail until it's there.")
+
+
 def update_ytdlp(log_cb=None) -> bool:
     exe = ytdlp()
     out = log_cb or log
     if not exe:
-        out("yt-dlp isn't installed: GET YT-DLP downloads it.")
+        out("yt-dlp isn't installed: the YT-DLP button downloads it.")
         return False
     try:
         r = _run([exe, "-U"], 300)
@@ -752,15 +814,16 @@ def download_urls(urls, source, should_stop=lambda: False, **opts) -> tuple[int,
     failed) by yt-dlp's own report."""
     exe = ytdlp()
     if not exe:
-        log("yt-dlp isn't installed: GET YT-DLP downloads it.")
+        log("yt-dlp isn't installed: the YT-DLP button downloads it.")
         return 0, len(urls)
     os.makedirs(source, exist_ok=True)
     cmd = [exe] + ytdlp_args(urls, source, **opts)
     log("yt-dlp " + " ".join(cmd[1:]))
     ok = fail = 0
+    bot = False
     try:
         proc = POPEN(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                     errors="replace", creationflags=NO_WINDOW, bufsize=1)
+                     errors="replace", creationflags=NO_WINDOW, bufsize=1, env=tool_env())
     except OSError as e:
         log(f"yt-dlp couldn't start: {e}")
         return 0, len(urls)
@@ -780,10 +843,31 @@ def download_urls(urls, source, should_stop=lambda: False, **opts) -> tuple[int,
             ok += 1
         if line.startswith("ERROR:"):
             fail += 1
+            if "confirm you" in line and "not a bot" in line:
+                bot = True
         if line:
             log(line)
     proc.wait()
+    if bot:
+        log(bot_advice(opts.get("cookies_file"), opts.get("cookies_from_browser")))
     return ok, fail
+
+
+def bot_advice(cookies_file=None, cookies_from_browser=None) -> str:
+    """What to do when YouTube asks yt-dlp to sign in ("confirm you're not a bot")."""
+    if cookies_file:
+        return ("YouTube still wants a sign-in: the cookies.txt is probably out of date. Export it again from a "
+                "browser where you're signed in to YouTube, and try again.")
+    if cookies_from_browser in ("chrome", "edge", "brave", "opera", "vivaldi"):
+        return (f"YouTube still wants a sign-in. {cookies_from_browser.title()} locks its cookies on Windows, so "
+                "yt-dlp often can't read them (close it completely and try again). Firefox works best: sign in to "
+                "YouTube in Firefox and choose firefox under COOKIES. Or export a cookies.txt and give it instead.")
+    if cookies_from_browser:
+        return (f"YouTube still wants a sign-in: sign in to YouTube in {cookies_from_browser.title()}, then try "
+                "again.")
+    return ("YouTube wants a sign-in before it lets yt-dlp download. Under COOKIES choose the browser you're signed "
+            "in to YouTube with (firefox works best on Windows; Chrome and Edge lock their cookies), or give a "
+            "cookies.txt exported from it, and press DOWNLOAD again.")
 
 
 def reset_channel_archive(archive_path, url, cookies_file=None, cookies_from_browser=None, log_cb=None) -> int:

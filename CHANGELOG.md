@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.6
+
+- **Harvester: YouTube downloads get the JavaScript runtime they need.** yt-dlp now runs YouTube's player code with
+  Deno; without it formats go missing and downloads fail ("No supported JavaScript runtime could be found"). The
+  YT-DLP button downloads Deno into PR7-H's tools folder along with yt-dlp (or on its own when yt-dlp is already
+  there), and yt-dlp finds it there.
+- **"Sign in to confirm you're not a bot" says what to do:** choose a browser under COOKIES (Firefox works best on
+  Windows; Chrome and Edge lock their cookies) or give a cookies.txt.
+- **yt-dlp's messages read correctly** ("you're", not "you�re"): it now writes UTF-8.
+
 ## 0.9.5
 
 - **The header shows the PR7-H mark alone**, at the left where the word PARAGON was: PARAGON is off every family

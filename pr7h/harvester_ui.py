@@ -732,10 +732,18 @@ class HarvesterPage(QWidget):
     def ytdlp_menu(self):
         env = getattr(self, "env", None) or {}
         if not env.get("yt_dlp"):
-            if self.window._ask("confirm", "yt-dlp isn't installed. Download it (from its GitHub releases) into "
-                                           "PR7-H's data folder?"):
-                self.start(lambda: (harvester.get_ytdlp(), harvester.check_environment())[1], "Get yt-dlp",
+            if self.window._ask("confirm", "yt-dlp isn't installed. Download it, and Deno (the JavaScript runtime "
+                                           "YouTube downloads need), from their GitHub releases into PR7-H's data "
+                                           "folder?"):
+                self.start(lambda: (harvester.get_tools(), harvester.check_environment())[1], "Get yt-dlp",
                            self._env)
+            return
+        if not env.get("js_runtime"):
+            if self.window._ask("confirm", "YouTube downloads need Deno, a JavaScript runtime yt-dlp runs YouTube's "
+                                           "player code with, and it isn't here. Download it (from its GitHub "
+                                           "releases) into PR7-H's data folder, and update yt-dlp?"):
+                self.start(lambda: (harvester.get_tools(), harvester.update_ytdlp(), harvester.check_environment())[2],
+                           "Get Deno", self._env)
             return
         self.start(lambda: (harvester.update_ytdlp(), harvester.check_environment())[1], "Update yt-dlp", self._env)
 

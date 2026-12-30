@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import subprocess
 import types
 
@@ -303,3 +304,40 @@ def test_startup_ytdlp_check(window, wait, yt):
     harvester_ui.startup_ytdlp_check(window, delay_ms=0, latest=lambda: "2026.12.01")   # once a day
     wait(lambda: False, timeout=0.3)
     assert len(asked) == 2 and settings.get_float("harvester_ytdlp_checked") > 0
+
+
+def test_yt_dlp_runs_with_deno_and_utf8(yt, tmp_path, monkeypatch):
+    """yt-dlp gets PR7-H's tools folder first on PATH (it looks for Deno there) and UTF-8 output; GET (the YT-DLP
+    button) fetches Deno from its zip when there's none."""
+    import io
+    import zipfile
+    seen = {}
+    real_popen = yt.popen
+    monkeypatch.setattr(harvester, "POPEN", lambda cmd, **kw: (seen.update(kw), real_popen(cmd, **kw))[1])
+    harvester.download_urls(["https://youtu.be/abcdefghijk"], str(tmp_path / "src"))
+    env = seen["env"]
+    assert env["PATH"].split(os.pathsep)[0] == str(harvester.tools_dir()) and env["PYTHONIOENCODING"] == "utf-8"
+    name = "deno.exe" if sys.platform == "win32" else "deno"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(name, b"deno program")
+    asked = []
+    path = harvester.get_deno(fetch=lambda url: asked.append(url) or buf.getvalue())
+    assert asked[0].endswith(harvester.DENO_ASSET) and open(path, "rb").read() == b"deno program"
+    assert harvester.deno() == path and harvester.check_environment()["js_runtime"] == "deno"
+    os.remove(path)
+
+
+def test_youtube_bot_check_says_what_to_do(yt, tmp_path, monkeypatch):
+    lines = []
+    harvester.set_logger(lines.append)
+    bot = ["ERROR: [youtube] 5qhZEAIzZGU: Sign in to confirm you\u2019re not a bot. This helps protect our community."]
+    monkeypatch.setattr(harvester, "POPEN", lambda cmd, **kw: types.SimpleNamespace(
+        stdout=iter(x + "\n" for x in bot), wait=lambda: 0, terminate=lambda: None))
+    assert harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path)) == (0, 1)
+    assert "Under COOKIES choose the browser" in lines[-1]
+    harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path), cookies_from_browser="chrome")
+    assert "Firefox works best" in lines[-1]
+    harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path), cookies_file="c.txt")
+    assert "out of date" in lines[-1]
+    harvester.set_logger(lambda _t: None)
