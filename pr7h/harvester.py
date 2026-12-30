@@ -206,40 +206,46 @@ def get_ffmpeg(fetch=None, log_cb=None) -> str:
     """Download FFmpeg (yt-dlp's own builds, made for it: ffmpeg and ffprobe) into PR7-H's tools folder. yt-dlp joins
     YouTube's separate video and audio with it (without it, downloads fall back to one lower-quality file); stream
     details and CAPTURE FRAME use it too."""
-    import io
     url = "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/" + FFMPEG_ASSET
     exe = ".exe" if sys.platform == "win32" else ""
     wanted = {"ffmpeg" + exe, "ffprobe" + exe}
-    (log_cb or log)(f"Downloading {url} (about 100 MB)")
-    if fetch is None:
-        req = urllib.request.Request(url, headers={"User-Agent": "Paragon-PR7-H"})
-        with urllib.request.urlopen(req, timeout=900) as r:  # noqa: S310 - fixed https service
-            data = r.read()
-    else:
-        data = fetch(url)
-    got = {}
-    if FFMPEG_ASSET.endswith(".zip"):
-        import zipfile
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            for n in z.namelist():
-                if os.path.basename(n) in wanted and "/bin/" in "/" + n:
-                    got[os.path.basename(n)] = z.read(n)
-    else:
-        import tarfile
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as t:
-            for m in t.getmembers():
-                if m.isfile() and os.path.basename(m.name) in wanted and "/bin/" in "/" + m.name:
-                    got[os.path.basename(m.name)] = t.extractfile(m).read()
-    if set(got) != wanted:
+    (log_cb or log)(f"Downloading {url} (about 200 MB)")
+    archive = tools_dir() / ("ffmpeg-download.part")       # on disk, not in memory: it's big
+    try:
+        if fetch is None:
+            req = urllib.request.Request(url, headers={"User-Agent": "Paragon-PR7-H"})
+            with urllib.request.urlopen(req, timeout=120) as r, open(archive, "wb") as fh:  # noqa: S310
+                shutil.copyfileobj(r, fh, 1 << 20)
+        else:
+            archive.write_bytes(fetch(url))
+        done = set()
+
+        def take(name, src):
+            target = tools_dir() / name
+            tmp = str(target) + ".part"
+            with open(tmp, "wb") as fh:
+                shutil.copyfileobj(src, fh, 1 << 20)
+            os.replace(tmp, target)
+            if sys.platform != "win32":
+                os.chmod(target, 0o755)
+            done.add(name)
+        if FFMPEG_ASSET.endswith(".zip"):
+            import zipfile
+            with zipfile.ZipFile(archive) as z:
+                for n in z.namelist():
+                    if os.path.basename(n) in wanted and "/bin/" in "/" + n:
+                        with z.open(n) as src:
+                            take(os.path.basename(n), src)
+        else:
+            import tarfile
+            with tarfile.open(archive, mode="r:*") as t:
+                for m in t.getmembers():
+                    if m.isfile() and os.path.basename(m.name) in wanted and "/bin/" in "/" + m.name:
+                        take(os.path.basename(m.name), t.extractfile(m))
+    finally:
+        archive.unlink(missing_ok=True)
+    if done != wanted:
         raise OSError("the download didn't hold ffmpeg and ffprobe")
-    for name, body in got.items():
-        target = tools_dir() / name
-        tmp = str(target) + ".part"
-        with open(tmp, "wb") as fh:
-            fh.write(body)
-        os.replace(tmp, target)
-        if sys.platform != "win32":
-            os.chmod(target, 0o755)
     tools_on_path()
     return str(tools_dir() / ("ffmpeg" + exe))
 

@@ -5,7 +5,7 @@
 - **The YT-DLP button fetches FFmpeg too.** Without it, yt-dlp can't join YouTube's separate video and audio, so
   downloads fell back to one lower-quality file (often 360p). The button now names everything missing (yt-dlp, Deno,
   FFmpeg) in one question and downloads it into PR7-H's tools folder; FFmpeg is yt-dlp's own build (ffmpeg and
-  ffprobe, about 100 MB). Stream details and CAPTURE FRAME use the same copy: the tools folder goes first on PR7-H's
+  ffprobe, about 200 MB). Stream details and CAPTURE FRAME use the same copy: the tools folder goes first on PR7-H's
   PATH at start.
 
 ## 0.9.6

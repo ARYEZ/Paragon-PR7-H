@@ -734,7 +734,7 @@ class HarvesterPage(QWidget):
         if missing:
             why = {"yt-dlp": "yt-dlp (the downloader)",
                    "Deno": "Deno (the JavaScript runtime yt-dlp needs for YouTube)",
-                   "FFmpeg": "FFmpeg (joins video and audio, so downloads keep their full quality; about 100 MB)"}
+                   "FFmpeg": "FFmpeg (joins video and audio, so downloads keep their full quality; about 200 MB)"}
             if self.window._ask("confirm", "Download " + ", ".join(why[m] for m in missing) + " from their GitHub "
                                            "releases into PR7-H's data folder" +
                                            (", and update yt-dlp?" if "yt-dlp" not in missing else "?")):
