@@ -846,6 +846,10 @@ class MainWindow(QMainWindow):
             return path or None
         if kind == "library_folder":
             return QFileDialog.getExistingDirectory(self, args[0] if args else "Select a Folder", last) or None
+        if kind == "cookies_file":
+            path, _ = QFileDialog.getOpenFileName(self, "Choose a cookies.txt", last,
+                                                  "Cookies (*.txt);;All files (*)")
+            return path or None
         if kind == "image_file":
             path, _ = QFileDialog.getOpenFileName(self, "Choose a Picture", last, "Pictures (*.jpg *.jpeg *.png)")
             return path or None

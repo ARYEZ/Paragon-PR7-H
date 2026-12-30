@@ -78,7 +78,8 @@ Windows 10/11 x64 is the target; it runs on Linux for tests. The owner writes Py
   `process_file` / `run_harvest` (counters in <data>\harvester\summaries.json, 24 a season), `run_monitor` (polling),
   `episode_nfo` (keeps the YouTube id), `extended_name`; yt-dlp through module-level `RUN` / `POPEN` / `ytdlp()` (with `tool_env()`: the tools folder first on PATH for
   Deno and FFmpeg (`deno()`, `ffmpeg()`, `get_deno`, `get_ffmpeg` = yt-dlp's FFmpeg build, `missing_tools`,
-  `get_tools` = the YT-DLP button; `tools_on_path()` at start so ffprobe / CAPTURE FRAME use them), UTF-8 output),
+  `get_tools` = the YT-DLP button; `js_runtime()` and `_cookie_args` (runtime + `ejs:github` + cookies, file over
+  browser) on every YouTube call, as `paragon_harvester._ytdlp_extractor_args`; `harvester_ui.import_old_settings`; `tools_on_path()` at start so ffprobe / CAPTURE FRAME use them), UTF-8 output),
   which tests replace (`tests/test_harvester.FakeYtdlp`); `download_urls` logs "[PHPROGRESS] n%"; fixes
   `retitle_*`, `refetch_plots_in_folder`, `find_episodes_by_duration`), `harvester_ui.py` (`HarvesterPage`: work on a
   thread, `_Bridge` brings log lines and questions (`NewShowDialog`, confirm) to the GUI thread; subscriptions in

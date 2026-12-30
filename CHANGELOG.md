@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.9
+
+- **YouTube sign-in as the original Harvester did it** (ported from `paragon_harvester.py`):
+  - Every yt-dlp call (downloads, video details, title search, playlists) gets the JavaScript runtime by name and
+    path and yt-dlp's challenge solver (`--remote-components ejs:github`), then the cookies; a cookies.txt wins over
+    a browser. Title search had no cookies before.
+  - The runtime is found as the original did: PR7-H's Deno, deno / node / bun on PATH, then Deno where winget leaves
+    it off PATH.
+  - **BROWSE** next to COOKIES picks a cookies.txt: the way that works with Chrome and Edge, which lock and encrypt
+    their cookies on Windows. The advice after a bot check says so.
+  - The original's cookie file, "Cookies from" browser and extra yt-dlp arguments (`~/.pyrenamer_config.json`) are
+    taken over once, where PR7-H has none; the log says what came across.
+
 ## 0.9.8
 
 - **yt-dlp's messages read properly on Windows.** 0.9.6 asked Python for UTF-8 output through the environment, but

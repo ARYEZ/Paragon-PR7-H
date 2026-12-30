@@ -73,6 +73,28 @@ def deno() -> str | None:
     return shutil.which("deno")
 
 
+def js_runtime() -> tuple[str, str]:
+    """(name, path) of the JavaScript runtime yt-dlp should use, as the original's detect_js_runtime: PR7-H's own
+    Deno, then deno / node / bun on PATH, then Deno where winget or its installer leave it off PATH. ("", "") when
+    there's none."""
+    own = deno()
+    if own:
+        return "deno", own
+    for name in ("node", "bun"):
+        found = shutil.which(name)
+        if found:
+            return name, found
+    import glob
+    home = os.path.expanduser("~")
+    local = os.environ.get("LOCALAPPDATA", os.path.join(home, "AppData", "Local"))
+    places = [os.path.join(home, ".deno", "bin", "deno.exe"),
+              os.path.join(local, "Microsoft", "WinGet", "Links", "deno.exe"),
+              os.path.join(local, "deno", "deno.exe")]
+    places += glob.glob(os.path.join(local, "Microsoft", "WinGet", "Packages", "DenoLand.Deno*", "**", "deno.exe"),
+                        recursive=True)
+    return next((("deno", c) for c in places if os.path.isfile(c)), ("", ""))
+
+
 def ffmpeg() -> str | None:
     """FFmpeg: PR7-H's own copy (the YT-DLP button fetches it), else one on PATH."""
     own = tools_dir() / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
@@ -123,10 +145,9 @@ def check_environment() -> dict:
             version = _run([exe, "--version"], 20).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             version = ""
-    own_deno = deno()
-    js = "deno" if own_deno else next((n for n in ("node", "bun") if shutil.which(n)), "")
+    js, js_path = js_runtime()
     return {"yt_dlp": version, "yt_dlp_path": exe or "", "ffmpeg": bool(ffmpeg()),
-            "js_runtime": js, "js_runtime_path": own_deno or (shutil.which(js) if js else "")}
+            "js_runtime": js, "js_runtime_path": js_path}
 
 
 def environment_warning(env: dict) -> str:
@@ -452,12 +473,13 @@ def youtube_metadata(video_id, cookies_file=None, cookies_from_browser=None):
     return None
 
 
-def search_youtube_by_title(title, channel=None):
+def search_youtube_by_title(title, channel=None, cookies_file=None, cookies_from_browser=None):
     exe = ytdlp()
     if not exe:
         return None
-    cmd = [exe, "--get-id", "--playlist-items", "1", build_channel_search_url(channel, title)] if channel else \
-        [exe, "--get-id", f"ytsearch1:{title}"]
+    auth = _cookie_args(cookies_file, cookies_from_browser)
+    cmd = [exe, "--get-id", "--playlist-items", "1", *auth, build_channel_search_url(channel, title)] if channel \
+        else [exe, "--get-id", *auth, f"ytsearch1:{title}"]
     try:
         r = _run(cmd, 60)
         if r.returncode == 0 and r.stdout.strip():
@@ -753,7 +775,8 @@ def process_file(file_path, source_folder, destination_folder, default_genre=Non
     if not vid and playlist:
         vid = match_in_playlist(episode_title, playlist, confirm_match_cb)
     if not vid:
-        vid = search_youtube_by_title(f"{show_name} {episode_title}", effective_channel)
+        vid = search_youtube_by_title(f"{show_name} {episode_title}", effective_channel, cookies_file,
+                                      cookies_from_browser)
     meta = youtube_metadata(vid, cookies_file, cookies_from_browser) if vid else None
     episode_title = clean_episode_title(episode_title)
 
@@ -853,11 +876,20 @@ def run_monitor(source, dest, default_genre=None, nfo_handling="skip", channel=N
 
 # ------------------------------------------------------------------------------------------------ downloading
 def _cookie_args(cookies_file=None, cookies_from_browser=None) -> list[str]:
+    """What every YouTube call of yt-dlp gets (download, details, search, playlists), as the original's
+    _ytdlp_extractor_args: the JavaScript runtime by name and path (yt-dlp finds only Deno by itself, and only on
+    PATH), yt-dlp's challenge solver from GitHub (--remote-components ejs:github: without it "n challenge solving
+    failed" and only images are left), then the sign-in: a cookies.txt wins over a browser, because Chrome and Edge
+    lock and encrypt their cookies on Windows."""
+    args = []
+    js, path = js_runtime()
+    if js:
+        args += ["--js-runtimes", f"{js}:{path}" if path else js, "--remote-components", "ejs:github"]
     if cookies_file:
-        return ["--cookies", cookies_file]
+        return args + ["--cookies", cookies_file]
     if cookies_from_browser:
-        return ["--cookies-from-browser", cookies_from_browser]
-    return []
+        return args + ["--cookies-from-browser", cookies_from_browser]
+    return args
 
 
 def ytdlp_args(urls, source, resolution=None, container="mkv", archive_file=None, whole_playlist=False,
@@ -948,15 +980,17 @@ def bot_advice(cookies_file=None, cookies_from_browser=None) -> str:
         return ("YouTube still wants a sign-in: the cookies.txt is probably out of date. Export it again from a "
                 "browser where you're signed in to YouTube, and try again.")
     if cookies_from_browser in ("chrome", "edge", "brave", "opera", "vivaldi"):
-        return (f"YouTube still wants a sign-in. {cookies_from_browser.title()} locks its cookies on Windows, so "
-                "yt-dlp often can't read them (close it completely and try again). Firefox works best: sign in to "
-                "YouTube in Firefox and choose firefox under COOKIES. Or export a cookies.txt and give it instead.")
+        return (f"YouTube still wants a sign-in. {cookies_from_browser.title()} locks and encrypts its cookies on "
+                "Windows, so yt-dlp can't read them. Export a cookies.txt instead: with a \"Get cookies.txt "
+                "LOCALLY\" extension, on youtube.com while signed in; then BROWSE to it next to COOKIES (it wins over "
+                "the browser) and press DOWNLOAD again.")
     if cookies_from_browser:
         return (f"YouTube still wants a sign-in: sign in to YouTube in {cookies_from_browser.title()}, then try "
-                "again.")
-    return ("YouTube wants a sign-in before it lets yt-dlp download. Under COOKIES choose the browser you're signed "
-            "in to YouTube with (firefox works best on Windows; Chrome and Edge lock their cookies), or give a "
-            "cookies.txt exported from it, and press DOWNLOAD again.")
+                "again, or give a cookies.txt exported from it.")
+    return ("YouTube wants a sign-in before it lets yt-dlp download. Export a cookies.txt from the browser you're "
+            "signed in to YouTube with (a \"Get cookies.txt LOCALLY\" extension, on youtube.com), BROWSE to it next "
+            "to COOKIES and press DOWNLOAD again. (Choosing chrome or edge there doesn't work on Windows: they lock "
+            "their cookies; firefox does.)")
 
 
 def reset_channel_archive(archive_path, url, cookies_file=None, cookies_from_browser=None, log_cb=None) -> int:
@@ -1086,7 +1120,7 @@ def refetch_plots_in_folder(folder, playlist_url=None, cookies_file=None, cookie
             vid = match_in_playlist(m.group("title"), playlist, confirm_match_cb)
         if not vid:
             channel = (data.get(show.title()) or {}).get("channel")
-            vid = search_youtube_by_title(f"{show} {m.group('title')}", channel)
+            vid = search_youtube_by_title(f"{show} {m.group('title')}", channel, cookies_file, cookies_from_browser)
         meta = youtube_metadata(vid, cookies_file, cookies_from_browser) if vid else None
         if not meta or not meta.get("description"):
             continue

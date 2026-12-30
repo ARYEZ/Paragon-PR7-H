@@ -25,6 +25,27 @@ from .scrapers import TMDB
 ROLE = Qt.ItemDataRole.UserRole
 QUALITIES = [("Best", ""), ("2160p", "2160"), ("1440p", "1440"), ("1080p", "1080"), ("720p", "720"), ("480p", "480")]
 BROWSERS = ["", "chrome", "edge", "firefox", "brave", "opera", "vivaldi"]
+
+
+def import_old_settings() -> list[str]:
+    """The original Harvester's sign-in settings (~/.pyrenamer_config.json: "Cookie file", "Cookies from", extra
+    yt-dlp arguments), once, where PR7-H has none of its own: they're what made YouTube work there."""
+    from . import media
+    if settings.get_bool("harvester_imported_old", False):
+        return []
+    settings.set("harvester_imported_old", True)
+    cfg = media.pyrenamer_config()
+    took = []
+    for old, new, label in (("harvester_cookies_file", "harvester_cookies", "cookie file"),
+                            ("harvester_cookies", "harvester_browser", "cookies browser"),
+                            ("harvester_extra_args", "harvester_extra", "extra yt-dlp arguments")):
+        value = cfg.get(old)
+        if isinstance(value, str) and value.strip() and value.strip() != "none" and not settings.get(new, ""):
+            if new == "harvester_browser" and value.strip() not in BROWSERS:
+                continue
+            settings.set(new, value.strip())
+            took.append(label)
+    return took
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav"]
 
 
@@ -252,6 +273,7 @@ class HarvesterPage(QWidget):
     def __init__(self, window):
         super().__init__()
         self.window = window
+        self.imported = import_old_settings()   # before the controls read the settings
         self.bridge = _Bridge()
         self.bridge.line.connect(self._line)
         self.stop_event = threading.Event()
@@ -378,12 +400,20 @@ class HarvesterPage(QWidget):
         self.browser.setCurrentText(settings.get("harvester_browser", ""))
         self.browser.currentTextChanged.connect(lambda t: settings.set("harvester_browser", t))
         self.cookies_file = QLineEdit(settings.get("harvester_cookies", ""))
-        self.cookies_file.setPlaceholderText("cookies.txt (instead of a browser's)")
+        self.cookies_file.setPlaceholderText("cookies.txt file")
         self.cookies_file.editingFinished.connect(lambda: settings.set("harvester_cookies",
                                                                        self.cookies_file.text().strip()))
+        self.cookies_file.setToolTip("A cookies.txt exported from the browser you're signed in to YouTube with (a "
+                                     "\"Get cookies.txt LOCALLY\" extension). It wins over the browser: Chrome and "
+                                     "Edge lock their cookies on Windows, so this is the way that works with them.")
+        browse = QPushButton("BROWSE")
+        browse.clicked.connect(self.choose_cookies)
         grid.addWidget(QLabel("COOKIES"), 6, 0)
         grid.addWidget(self.browser, 6, 1)
-        grid.addWidget(self.cookies_file, 6, 2, 1, 2)
+        row = QHBoxLayout()
+        row.addWidget(self.cookies_file, 1)
+        row.addWidget(browse)
+        grid.addLayout(row, 6, 2, 1, 2)
         self.extra = QLineEdit(settings.get("harvester_extra", ""))
         self.extra.setPlaceholderText("Extra yt-dlp arguments")
         self.extra.editingFinished.connect(lambda: settings.set("harvester_extra", self.extra.text().strip()))
@@ -450,6 +480,9 @@ class HarvesterPage(QWidget):
 
     def _env(self, env):
         self.env = env
+        if self.imported:
+            self._line("Took the old Harvester's " + ", ".join(self.imported) + " (from PyRenamer's settings).")
+            self.imported = []
         self.env_label.setText(harvester.environment_warning(env)
                                + (f" · yt-dlp {env['yt_dlp']}" if env.get("yt_dlp") else ""))
 
@@ -502,6 +535,12 @@ class HarvesterPage(QWidget):
     def stop(self):
         self.stop_event.set()
         self._line("Stopping…")
+
+    def choose_cookies(self):
+        path = self.window._ask("cookies_file")
+        if path:
+            self.cookies_file.setText(path)
+            settings.set("harvester_cookies", path)
 
     def cookies(self) -> tuple[str | None, str | None]:
         return (self.cookies_file.text().strip() or None, self.browser.currentText() or None)

@@ -336,9 +336,9 @@ def test_youtube_bot_check_says_what_to_do(yt, tmp_path, monkeypatch):
     monkeypatch.setattr(harvester, "POPEN", lambda cmd, **kw: types.SimpleNamespace(
         stdout=iter(x + "\n" for x in bot), wait=lambda: 0, terminate=lambda: None))
     assert harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path)) == (0, 1)
-    assert "Under COOKIES choose the browser" in lines[-1]
+    assert "BROWSE to it next to COOKIES" in lines[-1]
     harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path), cookies_from_browser="chrome")
-    assert "Firefox works best" in lines[-1]
+    assert "Chrome locks and encrypts" in lines[-1] and "cookies.txt" in lines[-1]
     harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path), cookies_file="c.txt")
     assert "out of date" in lines[-1]
     harvester.set_logger(lambda _t: None)
@@ -405,3 +405,55 @@ def test_yt_dlp_button_asks_once_for_whatever_is_missing(qapp, tmp_path, monkeyp
     monkeypatch.setattr(harvester, "missing_tools", lambda: [])
     harvester_ui.HarvesterPage.ytdlp_menu(page)
     assert started == ["Update yt-dlp"]
+
+
+def test_every_youtube_call_gets_the_old_harvesters_sign_in(tmp_path, monkeypatch):
+    """As paragon_harvester's _ytdlp_extractor_args: the JavaScript runtime by name and path, the ejs:github
+    challenge solver, then cookies (a cookies.txt wins over a browser), in downloads, details, search and playlists."""
+    monkeypatch.setattr(harvester, "js_runtime", lambda: ("deno", "/tools/deno"))
+    assert harvester._cookie_args("c.txt", "chrome") == ["--js-runtimes", "deno:/tools/deno", "--remote-components",
+                                                         "ejs:github", "--cookies", "c.txt"]
+    assert harvester._cookie_args(None, "firefox")[-2:] == ["--cookies-from-browser", "firefox"]
+    monkeypatch.setattr(harvester, "js_runtime", lambda: ("", ""))
+    assert harvester._cookie_args(None, None) == []
+    monkeypatch.setattr(harvester, "js_runtime", lambda: ("node", "/usr/bin/node"))
+    assert "--js-runtimes" in harvester.ytdlp_args(["u"], str(tmp_path), cookies_file="c.txt")
+    seen = []
+    monkeypatch.setattr(harvester, "ytdlp", lambda: "yt-dlp")
+    monkeypatch.setattr(harvester, "RUN", lambda cmd, **kw: seen.append(cmd) or types.SimpleNamespace(
+        returncode=0, stdout="abcdefghijk\n"))
+    harvester.search_youtube_by_title("Show Title", None, "c.txt")
+    harvester.search_youtube_by_title("Show Title", "SomeChannel", "c.txt")
+    harvester.playlist_entries("https://youtube.com/playlist?list=x", "c.txt")
+    for cmd in seen:
+        assert "ejs:github" in cmd and cmd[cmd.index("--cookies") + 1] == "c.txt"
+
+
+def test_js_runtime_finds_deno_off_path(tmp_path, monkeypatch):
+    """The original's detect_js_runtime: winget's Deno is often off PATH; it's found in its usual places."""
+    monkeypatch.setattr(harvester, "deno", lambda: None)
+    monkeypatch.setattr(harvester.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert harvester.js_runtime() == ("", "")
+    links = tmp_path / "Microsoft" / "WinGet" / "Links"
+    links.mkdir(parents=True)
+    (links / "deno.exe").write_bytes(b"")
+    assert harvester.js_runtime() == ("deno", str(links / "deno.exe"))
+
+
+def test_old_harvester_sign_in_settings_come_across_once(qapp, monkeypatch):
+    """The original's "Cookie file", "Cookies from" and extra arguments (~/.pyrenamer_config.json) become PR7-H's,
+    once, where PR7-H has none."""
+    from pr7h import harvester_ui, media, settings
+    old = {"harvester_cookies_file": "C:/Users/me/cookies.txt", "harvester_cookies": "chrome",
+           "harvester_extra_args": "--extractor-args youtube:player_client=web_safari"}
+    monkeypatch.setattr(media, "pyrenamer_config", lambda: old)
+    for k in ("harvester_imported_old", "harvester_cookies", "harvester_browser", "harvester_extra"):
+        settings.set(k, "" if k != "harvester_imported_old" else False)
+    assert harvester_ui.import_old_settings() == ["cookie file", "cookies browser", "extra yt-dlp arguments"]
+    assert settings.get("harvester_cookies") == "C:/Users/me/cookies.txt"
+    assert settings.get("harvester_browser") == "chrome"
+    settings.set("harvester_cookies", "mine.txt")
+    assert harvester_ui.import_old_settings() == [] and settings.get("harvester_cookies") == "mine.txt"
+    for k in ("harvester_cookies", "harvester_browser", "harvester_extra"):
+        settings.set(k, "")
