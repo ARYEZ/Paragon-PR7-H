@@ -341,3 +341,66 @@ def test_youtube_bot_check_says_what_to_do(yt, tmp_path, monkeypatch):
     harvester.download_urls(["https://youtu.be/5qhZEAIzZGU"], str(tmp_path), cookies_file="c.txt")
     assert "out of date" in lines[-1]
     harvester.set_logger(lambda _t: None)
+
+
+def test_ffmpeg_fetched_from_yt_dlps_builds(tmp_path, monkeypatch):
+    """The YT-DLP button's FFmpeg: ffmpeg and ffprobe out of yt-dlp's FFmpeg build (only the bin folder's two), into
+    the tools folder, which goes first on PATH so stream details and CAPTURE FRAME find them too."""
+    import io
+    exe = ".exe" if sys.platform == "win32" else ""
+    top = "ffmpeg-master-latest-win64-gpl/" if exe else "ffmpeg-master-latest-linux64-gpl/"
+    files = {top + "bin/ffmpeg" + exe: b"ffmpeg!", top + "bin/ffprobe" + exe: b"ffprobe!",
+             top + "bin/ffplay" + exe: b"not wanted", top + "doc/ffmpeg" + exe: b"not the program"}
+    buf = io.BytesIO()
+    if harvester.FFMPEG_ASSET.endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(buf, "w") as z:
+            for n, b in files.items():
+                z.writestr(n, b)
+    else:
+        import tarfile
+        with tarfile.open(fileobj=buf, mode="w:xz") as t:
+            for n, b in files.items():
+                info = tarfile.TarInfo(n)
+                info.size = len(b)
+                t.addfile(info, io.BytesIO(b))
+    monkeypatch.setenv("PATH", "/usr/bin")
+    path = harvester.get_ffmpeg(fetch=lambda url: buf.getvalue())
+    d = harvester.tools_dir()
+    assert open(path, "rb").read() == b"ffmpeg!" and (d / ("ffprobe" + exe)).read_bytes() == b"ffprobe!"
+    assert not (d / ("ffplay" + exe)).exists() and harvester.ffmpeg() == path
+    assert os.environ["PATH"].split(os.pathsep)[0] == str(d)
+    assert "FFmpeg" not in harvester.missing_tools() and harvester.check_environment()["ffmpeg"]
+    with pytest.raises(OSError):
+        harvester.get_ffmpeg(fetch=lambda url: _empty_archive())
+    for n in ("ffmpeg", "ffprobe"):
+        (d / (n + exe)).unlink()
+
+
+def _empty_archive():
+    import io
+    buf = io.BytesIO()
+    if harvester.FFMPEG_ASSET.endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("readme.txt", b"nothing")
+    else:
+        import tarfile
+        with tarfile.open(fileobj=buf, mode="w:xz"):
+            pass
+    return buf.getvalue()
+
+
+def test_yt_dlp_button_asks_once_for_whatever_is_missing(qapp, tmp_path, monkeypatch):
+    """The YT-DLP button names each missing tool in one question; with all three there, it updates yt-dlp."""
+    from pr7h import harvester_ui
+    asked, started = [], []
+    page = types.SimpleNamespace(window=types.SimpleNamespace(_ask=lambda kind, text: asked.append(text) or False),
+                                 start=lambda fn, title, done: started.append(title), _env=None)
+    monkeypatch.setattr(harvester, "missing_tools", lambda: ["Deno", "FFmpeg"])
+    harvester_ui.HarvesterPage.ytdlp_menu(page)
+    assert "Deno (the JavaScript runtime" in asked[0] and "FFmpeg (joins video and audio" in asked[0]
+    assert "update yt-dlp" in asked[0] and started == []                  # declined: nothing runs
+    monkeypatch.setattr(harvester, "missing_tools", lambda: [])
+    harvester_ui.HarvesterPage.ytdlp_menu(page)
+    assert started == ["Update yt-dlp"]

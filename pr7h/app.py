@@ -228,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("PR7-H")
     if not new and hand_over(paths, section):
         return 0
-    from . import finish
+    from . import finish, harvester
+    harvester.tools_on_path()  # FFmpeg / ffprobe / Deno the YT-DLP button fetched: found by every part of PR7-H
     theme.set_finish(finish.start(settings.get("finish", "obsidian")))
     theme.load_fonts()
     from .main_window import MainWindow, apply_look

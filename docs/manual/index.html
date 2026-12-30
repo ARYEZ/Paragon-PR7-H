@@ -197,7 +197,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
   <div class="card"><h4>TMDB KEY</h4><p>Free, from themoviedb.org. Movies and TV scraping need it. See <a href="#media-setup">Media settings</a>.</p></div>
   <div class="card"><h4>FANART.TV KEY</h4><p>Optional, and free. It adds clearart, banners, disc art and more artwork choices.</p></div>
   <div class="card"><h4>FFMPEG</h4><p>Optional. It gives stream details (resolution, codecs, length), CAPTURE FRAME thumbs and the Harvester's video info.</p></div>
-  <div class="card"><h4>YT-DLP AND DENO</h4><p>Only for the Harvester's downloads. The <span class="btn">YT-DLP</span> button fetches both for you. Deno is the JavaScript runtime yt-dlp needs for YouTube.</p></div>
+  <div class="card"><h4>YT-DLP, DENO, FFMPEG</h4><p>For the Harvester's downloads. The <span class="btn">YT-DLP</span> button fetches whichever are missing. Deno is the JavaScript runtime yt-dlp needs for YouTube; FFmpeg joins video and audio, and PR7-H's stream details and CAPTURE FRAME use the same copy.</p></div>
 </div>
 </section>
 
@@ -659,7 +659,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <figure><img src="img/harvester.webp" alt="The Harvester: source and destination folders, show options, download options, the fix buttons and the log" loading="lazy"><figcaption>HARVESTER: folders and show options on the left, downloads on the right, the log underneath.</figcaption></figure>
 <p>The Harvester does two jobs. It <b>downloads</b> videos with yt-dlp, and it <b>organizes</b> videos into Kodi TV show folders, with numbered episodes, NFOs and plots taken from YouTube. You can use either job alone or both together.</p>
 <h3>First: yt-dlp and FFmpeg</h3>
-<p><span class="btn">YT-DLP</span> downloads yt-dlp into PR7-H's data folder, or updates it. It also downloads <b>Deno</b> when there's none: yt-dlp runs YouTube's player code with it, and without it formats go missing and downloads fail. Once a day at startup, PR7-H checks whether a newer yt-dlp is out and offers to update it. YouTube changes often, and an old yt-dlp is the usual reason downloads fail. FFmpeg is needed to merge video and audio and to read video details.</p>
+<p><span class="btn">YT-DLP</span> downloads yt-dlp into PR7-H's data folder, or updates it. It also downloads what else is missing, asking once: <b>Deno</b> (yt-dlp runs YouTube's player code with it; without it formats go missing and downloads fail) and <b>FFmpeg</b> (yt-dlp's own build, about 100 MB; without it yt-dlp can't join YouTube's separate video and audio, so it falls back to one lower-quality file). With all of them there, the button updates yt-dlp. Once a day at startup, PR7-H checks whether a newer yt-dlp is out and offers to update it. YouTube changes often, and an old yt-dlp is the usual reason downloads fail. FFmpeg is needed to merge video and audio and to read video details.</p>
 <h3>Folders and show options</h3>
 <ul>
   <li><b>SOURCE</b>: where downloads land and where unorganized videos wait. <b>DESTINATION</b>: your Kodi TV folder. <span class="btn">BROWSE</span> for each.</li>
@@ -764,7 +764,7 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <tr><td>Presets</td><td><code>%APPDATA%\Paragon\PR7-H\presets\</code></td></tr>
 <tr><td>Library caches (movies, TV, music, TAGS' <code>tags.sqlite</code>)</td><td><code>%APPDATA%\Paragon\PR7-H\cache\</code></td></tr>
 <tr><td>Harvester show counters</td><td><code>%APPDATA%\Paragon\PR7-H\harvester\summaries.json</code></td></tr>
-<tr><td>yt-dlp and Deno (when PR7-H fetched them)</td><td><code>%APPDATA%\Paragon\PR7-H\tools\</code></td></tr>
+<tr><td>yt-dlp, Deno and FFmpeg (when PR7-H fetched them)</td><td><code>%APPDATA%\Paragon\PR7-H\tools\</code></td></tr>
 <tr><td>Download archive</td><td><code>&lt;source folder&gt;\.paragon_archive.txt</code></td></tr>
 <tr><td>TMDB / Fanart.tv keys, Discogs token</td><td>Windows Credential Manager</td></tr>
 <tr><td>TAGS' Actions, export templates, options, open folders</td><td>PR7-H's settings (<code>HKCU\Software\Paragon\PR7-H</code>, under <code>tagger</code>)</td></tr>
@@ -788,9 +788,9 @@ footer { text-align: center; color: var(--dim); font-size: 12px; letter-spacing:
 <h3>Scraping says the key is missing or wrong</h3>
 <p>Open <span class="menu">File › Media Settings…</span>, tick <span class="chk">SHOW THE KEYS</span> and check the TMDB key (use the "API Key", not the long "Read Access Token").</p>
 <h3>No stream details, no CAPTURE FRAME</h3>
-<p>Install FFmpeg and make sure <code>ffprobe</code> / <code>ffmpeg</code> are on your PATH, then rescan.</p>
+<p>Press <span class="btn">YT-DLP</span> in the Harvester to fetch FFmpeg (or install it yourself so <code>ffprobe</code> / <code>ffmpeg</code> are on your PATH), then rescan.</p>
 <h3>Harvester downloads fail</h3>
-<p>Press <span class="btn">YT-DLP</span> to update yt-dlp first (it also fetches Deno if it's missing). If the log says <b>"Sign in to confirm you're not a bot"</b>, YouTube wants a signed-in browser: sign in to YouTube in Firefox and set COOKIES to <b>firefox</b>, or export a <code>cookies.txt</code> from your browser and give it. The same goes for age-restricted or members-only videos. Without FFmpeg, yt-dlp can't join separate video and audio, so it falls back to a lower-quality single file.</p>
+<p>Press <span class="btn">YT-DLP</span> to update yt-dlp first (it also fetches Deno if it's missing). If the log says <b>"Sign in to confirm you're not a bot"</b>, YouTube wants a signed-in browser: sign in to YouTube in Firefox and set COOKIES to <b>firefox</b>, or export a <code>cookies.txt</code> from your browser and give it. The same goes for age-restricted or members-only videos. If downloads come out in low quality, the status line says "ffmpeg missing": press <span class="btn">YT-DLP</span> to fetch it.</p>
 <h3>The Explorer menu is missing</h3>
 <p>Run the installer again and tick the Explorer option. On Windows 11 the entries are under "Show more options". "Tag with PR7-H" appears on folders and music files only.</p>
 </section>

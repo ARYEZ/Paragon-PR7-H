@@ -73,6 +73,24 @@ def deno() -> str | None:
     return shutil.which("deno")
 
 
+def ffmpeg() -> str | None:
+    """FFmpeg: PR7-H's own copy (the YT-DLP button fetches it), else one on PATH."""
+    own = tools_dir() / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+    if own.is_file():
+        return str(own)
+    return shutil.which("ffmpeg")
+
+
+def tools_on_path() -> None:
+    """Put PR7-H's tools folder first on this process's PATH, so everything that runs ffmpeg / ffprobe (stream
+    details, CAPTURE FRAME, the Harvester) finds the copies the YT-DLP button fetched. Called at start (app.py) and
+    after fetching."""
+    d = str(tools_dir())
+    parts = os.environ.get("PATH", "").split(os.pathsep)
+    if d not in parts:
+        os.environ["PATH"] = os.pathsep.join([d, *[p for p in parts if p]])
+
+
 def tool_env() -> dict:
     """yt-dlp's environment: PR7-H's tools folder first on PATH (so yt-dlp finds the Deno fetched there, as it looks
     for Deno on PATH), and UTF-8 output (Windows' console code page turned "you're" into "you�re")."""
@@ -98,7 +116,7 @@ def check_environment() -> dict:
             version = ""
     own_deno = deno()
     js = "deno" if own_deno else next((n for n in ("node", "bun") if shutil.which(n)), "")
-    return {"yt_dlp": version, "yt_dlp_path": exe or "", "ffmpeg": bool(shutil.which("ffmpeg")),
+    return {"yt_dlp": version, "yt_dlp_path": exe or "", "ffmpeg": bool(ffmpeg()),
             "js_runtime": js, "js_runtime_path": own_deno or (shutil.which(js) if js else "")}
 
 
@@ -180,16 +198,72 @@ def get_deno(fetch=None, log_cb=None) -> str:
     return str(target)
 
 
+FFMPEG_ASSET = "ffmpeg-master-latest-win64-gpl.zip" if sys.platform == "win32" else \
+    "ffmpeg-master-latest-linux64-gpl.tar.xz"
+
+
+def get_ffmpeg(fetch=None, log_cb=None) -> str:
+    """Download FFmpeg (yt-dlp's own builds, made for it: ffmpeg and ffprobe) into PR7-H's tools folder. yt-dlp joins
+    YouTube's separate video and audio with it (without it, downloads fall back to one lower-quality file); stream
+    details and CAPTURE FRAME use it too."""
+    import io
+    url = "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/" + FFMPEG_ASSET
+    exe = ".exe" if sys.platform == "win32" else ""
+    wanted = {"ffmpeg" + exe, "ffprobe" + exe}
+    (log_cb or log)(f"Downloading {url} (about 100 MB)")
+    if fetch is None:
+        req = urllib.request.Request(url, headers={"User-Agent": "Paragon-PR7-H"})
+        with urllib.request.urlopen(req, timeout=900) as r:  # noqa: S310 - fixed https service
+            data = r.read()
+    else:
+        data = fetch(url)
+    got = {}
+    if FFMPEG_ASSET.endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for n in z.namelist():
+                if os.path.basename(n) in wanted and "/bin/" in "/" + n:
+                    got[os.path.basename(n)] = z.read(n)
+    else:
+        import tarfile
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as t:
+            for m in t.getmembers():
+                if m.isfile() and os.path.basename(m.name) in wanted and "/bin/" in "/" + m.name:
+                    got[os.path.basename(m.name)] = t.extractfile(m).read()
+    if set(got) != wanted:
+        raise OSError("the download didn't hold ffmpeg and ffprobe")
+    for name, body in got.items():
+        target = tools_dir() / name
+        tmp = str(target) + ".part"
+        with open(tmp, "wb") as fh:
+            fh.write(body)
+        os.replace(tmp, target)
+        if sys.platform != "win32":
+            os.chmod(target, 0o755)
+    tools_on_path()
+    return str(tools_dir() / ("ffmpeg" + exe))
+
+
+def missing_tools() -> list[str]:
+    """What the YT-DLP button would fetch: "yt-dlp", "Deno", "FFmpeg"."""
+    return [name for name, have in (("yt-dlp", ytdlp), ("Deno", deno), ("FFmpeg", ffmpeg)) if not have()]
+
+
 def get_tools(log_cb=None) -> None:
-    """The YT-DLP button: yt-dlp, and Deno when there's none (YouTube needs a JavaScript runtime since late 2025)."""
+    """The YT-DLP button: whatever of yt-dlp, Deno (YouTube needs a JavaScript runtime since late 2025) and FFmpeg
+    (to join video and audio) isn't here."""
     out = log_cb or log
     if not ytdlp():
         get_ytdlp(log_cb=out)
-    if not deno():
-        try:
-            get_deno(log_cb=out)
-        except Exception as e:  # noqa: BLE001 - yt-dlp still works for sites that don't need it
-            out(f"Deno couldn't be downloaded ({e}). YouTube downloads may fail until it's there.")
+    for name, have, get, why in (("Deno", deno, get_deno, "YouTube downloads may fail until it's there"),
+                                 ("FFmpeg", ffmpeg, get_ffmpeg, "downloads stay at the quality of one combined file")):
+        if not have():
+            try:
+                get(log_cb=out)
+                out(f"{name} is ready.")
+            except Exception as e:  # noqa: BLE001 - yt-dlp still works without it, less well
+                out(f"{name} couldn't be downloaded ({e}): {why}.")
+    tools_on_path()
 
 
 def update_ytdlp(log_cb=None) -> bool:
