@@ -316,6 +316,7 @@ def test_yt_dlp_runs_with_deno_and_utf8(yt, tmp_path, monkeypatch):
     monkeypatch.setattr(harvester, "POPEN", lambda cmd, **kw: (seen.update(kw), real_popen(cmd, **kw))[1])
     harvester.download_urls(["https://youtu.be/abcdefghijk"], str(tmp_path / "src"))
     env = seen["env"]
+    assert yt.calls[-1][1:3] == ["--encoding", "utf-8"]                       # yt-dlp told to write UTF-8 too
     assert env["PATH"].split(os.pathsep)[0] == str(harvester.tools_dir()) and env["PYTHONIOENCODING"] == "utf-8"
     name = "deno.exe" if sys.platform == "win32" else "deno"
     buf = io.BytesIO()

@@ -101,7 +101,16 @@ def tool_env() -> dict:
     return env
 
 
+def utf8(cmd: list[str]) -> list[str]:
+    """yt-dlp told to write UTF-8 (--encoding): on Windows it picks the console's code page by itself, whatever the
+    environment says, and "you're" arrived as "you�re". Other programs unchanged."""
+    if cmd and os.path.basename(str(cmd[0])).lower().startswith("yt-dlp") and "--encoding" not in cmd:
+        return [cmd[0], "--encoding", "utf-8", *cmd[1:]]
+    return cmd
+
+
 def _run(cmd, timeout=60):
+    cmd = utf8(cmd)
     return RUN(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                creationflags=NO_WINDOW, env=tool_env())
 
@@ -897,7 +906,7 @@ def download_urls(urls, source, should_stop=lambda: False, **opts) -> tuple[int,
         log("yt-dlp isn't installed: the YT-DLP button downloads it.")
         return 0, len(urls)
     os.makedirs(source, exist_ok=True)
-    cmd = [exe] + ytdlp_args(urls, source, **opts)
+    cmd = utf8([exe] + ytdlp_args(urls, source, **opts))
     log("yt-dlp " + " ".join(cmd[1:]))
     ok = fail = 0
     bot = False

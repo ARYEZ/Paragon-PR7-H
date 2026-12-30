@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.8
+
+- **yt-dlp's messages read properly on Windows.** 0.9.6 asked Python for UTF-8 output through the environment, but
+  yt-dlp on Windows picks the console's code page itself, so "you're" still arrived as "you�re". Every yt-dlp run now
+  gets `--encoding utf-8`, which yt-dlp obeys.
+
 ## 0.9.7
 
 - **The YT-DLP button fetches FFmpeg too.** Without it, yt-dlp can't join YouTube's separate video and audio, so
